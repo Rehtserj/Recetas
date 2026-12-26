@@ -38,7 +38,7 @@ const Motor = (() => {
   const prepara = rs => rs.map(r=>({...r,_m:mascara(r),_b:clave(r.base)}));
   function generar(recetas,ctx,fijos=[],azar=Math.random){
     const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r]));
-    const pc=R.filter(r=>r.comida), pn=R.filter(r=>r.cena), pool=i=>i<5?pc:pn;
+    const pc=R.filter(r=>r.comida&&!r.finde), pn=R.filter(r=>r.cena&&!r.finde), pool=i=>i<5?pc:pn;
     const de=a=>a.length?a[azar()*a.length|0]:null, libres=[...Array(10).keys()].filter(i=>!(fijos[i]&&id.has(fijos[i])));
     let mejor=null,mc=Infinity;
     for(let v=0;v<5;v++){
@@ -56,9 +56,41 @@ const Motor = (() => {
   }
   function alternativas(recetas,ctx,ids,i){
     const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null);
-    return R.filter(r=>(i<5?r.comida:r.cena)&&!ids.includes(r.id)).map(r=>{const n=m.slice();n[i]=r;return{id:r.id,c:coste(n,ctx)};}).sort((a,b)=>a.c-b.c).map(x=>x.id);
+    return R.filter(r=>(i<5?r.comida:r.cena)&&!r.finde&&!ids.includes(r.id)).map(r=>{const n=m.slice();n[i]=r;return{id:r.id,c:coste(n,ctx)};}).sort((a,b)=>a.c-b.c).map(x=>x.id);
   }
-  function avisos(recetas,ctx,ids){
+  // Segundo paso: a cada primero le busca un segundo, y al revés. Las cremas pueden repetirse para dos días.
+  const pareja = r => r&&r.plato==='segundo'?'primero':r&&r.plato==='primero'?'segundo':null;
+  function costePareja(r,i,p,con,ctx){ // p: platos principales, con: acompañamientos ya puestos
+    const main=p[i], j=i<5?i+5:i-5, otros=[p[j],con[j]].filter(Boolean); let c=0;
+    if(p.some(x=>x&&x.id===r.id)) c+=1300;
+    const n=con.filter((x,k)=>x&&k!==i&&x.id===r.id).length; if(n) c+=n*(r.congelado>=2&&r.congelado<2*(n+1)?120:45);
+    if(pegaTiempo(r,i,ctx)) c+=100;
+    if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
+    if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
+    if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
+    if(i<5&&r._m&8) c+=250;
+    if((r._m&main._m)&2) c+=40;
+    for(const o of otros){ if(o.id===r.id) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
+    const w=ctx.recientes&&ctx.recientes[r.id]; if(w) c+=w===1?12:5;
+    return c;
+  }
+  const opciones=(R,i,p)=>{const t=pareja(p[i]);return t?R.filter(r=>r.plato===t&&(i<5?r.comida:r.cena)&&!r.finde&&r.id!==p[i].id):[];};
+  // fijos[i]: id que se respeta, false para dejarlo sin acompañar, undefined para elegir.
+  function acompana(recetas,ctx,ids,fijos=[],azar=Math.random){
+    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), p=ids.map(x=>id.get(x)||null);
+    const libre=i=>p[i]&&pareja(p[i])&&!(fijos[i]===false||id.has(fijos[i])); let mejor=null,mc=Infinity;
+    for(let v=0;v<12;v++){ const con=p.map((_,i)=>id.get(fijos[i])||null);
+      for(let paso=0;paso<2;paso++) for(let i=0;i<10;i++) if(libre(i)){ let b=null,bc=900; con[i]=null;
+        for(const r of opciones(R,i,p)){ const c=costePareja(r,i,p,con,ctx)+azar()*20; if(c<bc){bc=c;b=r;} } con[i]=b; }
+      let c=0; con.forEach((r,i)=>{ if(libre(i)) c+=r?costePareja(r,i,p,con.map((x,k)=>k===i?null:x),ctx):900; });
+      if(c<mc){mc=c;mejor=con;} }
+    return mejor.map((r,i)=>r?r.id:null);
+  }
+  function alternativasPareja(recetas,ctx,ids,cons,i){
+    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), p=ids.map(x=>id.get(x)||null), con=cons.map((x,k)=>k===i?null:id.get(x)||null);
+    return opciones(R,i,p).filter(r=>r.id!==cons[i]).map(r=>({id:r.id,c:costePareja(r,i,p,con,ctx)})).sort((a,b)=>a.c-b.c).map(x=>x.id);
+  }
+  function avisos(recetas,ctx,ids,cons=[]){
     const id=new Map(prepara(recetas).map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null), out=[], ms=m.map(r=>r?r._m:0);
     const vac=m.map((r,i)=>r?null:`${DIAS[i%5].toLowerCase()} (${i<5?'comida':'cena'})`).filter(Boolean);
     if(vac.length) out.push(`Sin plato: ${vac.join(', ')}. Faltan recetas que encajen ahí.`);
@@ -70,12 +102,17 @@ const Motor = (() => {
       if(ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx)) out.push(`${d}: ${r.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
       if(i>=5&&m[i-5]&&(m[i-5].grupos[0]===r.grupos[0]||(r._b&&r._b===m[i-5]._b))) out.push(`${d}: la comida y la cena se parecen.`);
       if(ids.indexOf(r.id)<i) out.push(`${r.nombre} sale dos veces.`);
+      const t=pareja(r), a=id.get(cons[i]);
+      if(t&&!a&&cons[i]!==false) out.push(`${d}, ${q}: ${r.nombre} necesita un ${t} y no hay ninguno que encaje.`);
+      if(a){ if(pegaTiempo(a,i,ctx)) out.push(`${d}, ${q}: ${a.nombre} tarda mucho y ese día tienes poco tiempo.`);
+        if(ctx.domingo&&i<2&&!a.aguanta&&!congelado(a,i,ctx)) out.push(`${d}: ${a.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
+        const k=i<5?i+5:i-5; if(m[k]&&(a.id===m[k].id||(a._b&&a._b===m[k]._b))&&i>=5) out.push(`${d}: la comida y la cena se parecen.`); }
     });
     return out;
   }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, u=String(r.url||'').trim(); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),congelado:Math.max(0,Math.round(+r.congelado)||0),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, u=String(r.url||'').trim(); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),congelado:Math.max(0,Math.round(+r.congelado)||0),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
@@ -93,6 +130,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {escala,GRUPOS,DIAS,plano,generar,alternativas,avisos,normal,congelado,delDomingo,coste,prepara};
+  return {escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,avisos,normal,congelado,delDomingo,coste,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

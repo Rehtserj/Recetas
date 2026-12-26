@@ -4,14 +4,14 @@
 <meta name="robots" content="noindex"><meta name="theme-color" content="#1d3fae">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icono-192.png"><link rel="icon" href="icono-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Nunito:wght@800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1430);--ink:light-dark(#141b3c,#eef1ff);--soft:light-dark(#4c5476,#b3bbdf);--line:light-dark(#cfd5ec,#33406f);--field:light-dark(#fff,#162048);--cob:light-dark(#1d3fae,#1a348c);--link:light-dark(#1d3fae,#a9bcff);--lemon:#ffd43b;--bad:light-dark(#b3261e,#ffb4a9)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-weight:800;line-height:1.1;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Nunito,system-ui,sans-serif;font-weight:800;line-height:1.1;margin:0}
 h1{font-size:clamp(32px,5vw,46px)}h2{font-size:26px}h3{font-size:19px}
 p{margin:0}
 .band{padding-inline:max(16px,calc((100vw - 1240px)/2),4vw)}
@@ -33,13 +33,14 @@ a{color:var(--link)}
 label.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
 label.ck input{width:22px;height:22px;min-height:0;accent-color:#1d3fae;flex:none}
 .day{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}
-.dh{padding-top:12px}.dh b{font-size:20px;line-height:1.1;font-weight:800;display:block}
+.dh{padding-top:12px}.dh b{font:800 20px/1.1 Nunito,system-ui,sans-serif;display:block}
 .tile{position:relative;color:#141b3c;background:var(--c);border-radius:6px;min-height:148px;display:flex;flex-direction:column;overflow:hidden}
 .tile svg{position:absolute;right:-8px;bottom:-10px;width:92px;opacity:.2;pointer-events:none}
 .tile select{background:#ffffff8c;color:#141b3c;color-scheme:light;border:0;width:auto;max-width:100%;padding:0 6px;font-size:14px;border-radius:6px}
 .th{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px;padding:6px 6px 0 12px;font-size:14px;font-weight:600}
 .tile>button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;padding:8px 12px 12px;position:relative;z-index:1}
 .tile>button:focus-visible{outline:3px solid #141b3c;outline-offset:-4px}
+.tile .tags+strong{margin-top:10px}button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tile strong{display:block;font-size:18px;line-height:1.2;overflow-wrap:break-word}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.tags span{background:#ffffffa6;border-radius:4px;padding:1px 7px;font-size:13px;font-weight:600}
 .tile.ok strong{text-decoration:line-through}
@@ -103,8 +104,8 @@ section>*+*{margin-top:12px}
 <dialog id="ed"><form id="ef"><h2 id="etit">Receta</h2>
  <label class="f">Nombre<input id="e-nombre" required maxlength="120"></label>
  <fieldset><legend>Tipo de plato (marca todos los que cumpla)</legend><div class="chips" id="e-grupos"></div></fieldset>
- <fieldset><legend>Lo tomamos en (sin marcar, no entra en el menú)</legend><div class="chips"><label class="ck"><input type="checkbox" id="e-comida">Comida</label><label class="ck"><input type="checkbox" id="e-cena">Cena</label></div></fieldset>
- <div class="g2"><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><label class="f">Tiempo de preparación<select id="e-tarda"><option value="poco">Se tarda poco</option><option value="mucho">Se tarda mucho</option></select></label><label class="f">Raciones de la receta<input id="e-raciones" type="number" min="0" max="20" inputmode="numeric"></label></div>
+ <div class="g2"><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><label class="f">Cuándo la tomamos<select id="e-cuando"><option value="comida">Solo comida</option><option value="cena">Solo cena</option><option value="ambas">Comida y cena</option><option value="no">No entra en el menú</option></select></label><label class="f">Cómo se sirve<select id="e-plato"><option value="unico">Plato único</option><option value="primero">Primer plato</option><option value="segundo">Segundo plato</option></select></label><label class="f">Tiempo de preparación<select id="e-tarda"><option value="poco">Se tarda poco</option><option value="mucho">Se tarda mucho</option></select></label><label class="f">Raciones de la receta<input id="e-raciones" type="number" min="0" max="20" inputmode="numeric"></label></div>
+ <label class="ck"><input type="checkbox" id="e-finde">Solo fines de semana (nunca sale entre semana)</label>
  <label class="ck"><input type="checkbox" id="e-aguanta">Aguanta 2 días en la nevera</label>
  <label class="ck"><input type="checkbox" id="e-congelable">Se puede congelar</label>
  <label class="f">Ingredientes (uno por línea)<textarea id="e-ingredientes"></textarea></label>

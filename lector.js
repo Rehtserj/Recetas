@@ -9,7 +9,8 @@ const Lector = (() => {
     if(!g.length)for(const k in CL)if(t.some(x=>hay(x,CL[k])))g.push(k);
     const grupos=g.length?g.slice(0,2):['otros'];
     let b='';for(const k of grupos)b=b||hay(n,CL[k]||[])||t.map(x=>hay(x,CL[k]||[])).find(Boolean)||'';
-    return{...r,grupos,base:b||'',comida:grupos.some(x=>['legumbres','hidratos','verduras','pescado'].includes(x)),cena:!grupos.includes('legumbres')};}
+    const plato=/\b(crema|sopa|gazpacho|salmorejo|pure|menestra|ensalada|consome)\b/.test(n)&&!grupos.some(x=>['pescado','carne','legumbres'].includes(x))?'primero':['pescado','carne'].includes(grupos[0])&&!grupos.some(x=>['hidratos','legumbres','verduras'].includes(x))?'segundo':'unico';
+    return{...r,plato,grupos,base:b||'',comida:grupos.some(x=>['legumbres','hidratos','verduras','pescado'].includes(x)),cena:!grupos.includes('legumbres')};}
   const limpia=s=>s.replace(/^\s*(?:\d\uFE0F?\u20E3)+/u,'').replace(/[\p{Extended_Pictographic}\uFE0F\u20E3\u200D]/gu,' ').replace(/#[\p{L}\d_]+/gu,' ').replace(/^\s*(?:[-–—•·*▪✓✔➡→>]+|\d+\s*[.)ºª]-?|paso\s*\d+\s*[:.-]?)\s*/i,'').replace(/\s+/g,' ').trim();
   const CAN=/^(?:\d|[½¼¾]|un[ao]?\s|media\s|medio\s|sal\b|aceite\b|pimienta\b|al gusto|una pizca)/i, VERB=/^(?:se\s|en una?\s|en el\s|cuando\b|mientras\b|despu[eé]s\b|luego\b|primero\b|una vez\b|por [uú]ltimo|finalmente|\p{L}+(?:ar|er|ir|mos|amos|a|e)\s)/iu;
   function interpreta(texto){const L=texto.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);let modo='',nombre='',ing=[],pas=[];const resto=[];
