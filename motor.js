@@ -79,8 +79,15 @@ const Motor = (() => {
     const w=ctx.recientes&&ctx.recientes[r._r]; c+=costeMemoria(w)*.6;
     return c;
   }
+  // El plato no encaja con el tiempo de ese día o con cocinar el domingo.
+  const noEncaja = (r,i,ctx) => pegaTiempo(r,i,ctx)||!!ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx);
+  // Al ajustar un menú ya hecho: lo que se ha pedido manda, y cada plato que cambia cuesta, para tocar los menos posibles.
+  function costeAjuste(m,con,ctx){ const a=ctx.ajuste; if(!a) return 0; let c=0;
+    for(let i=0;i<10;i++){ const q=i<5?con[i]:null; if((m[i]?m[i].id:null)!==a.ids[i]) c+=80; if(i<5&&(q?q.id:null)!==(a.cons[i]||null)) c+=50;
+      if(a.dias.includes(i)) for(const r of [m[i],q]) if(r&&noEncaja(r,i,ctx)) c+=600; }
+    return c; }
   const opciones=(R,i,p,ctx)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&entra(r,i,ctx)&&r.id!==p[i].id):[];};
-  function total(m,con,ctx,sin){ let c=coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
+  function total(m,con,ctx,sin){ let c=costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
   const vale=(r,p,i)=>!!r&&!!p&&r.id!==p.id&&pareja(p,i)===r.plato;
   // Elige a la vez platos y acompañantes. fijos y fijosCon: id que se respeta; false en fijosCon deja ese día sin acompañar.
   function generar(recetas,ctx,fijos=[],fijosCon=[],azar=Math.random){
@@ -115,6 +122,20 @@ const Motor = (() => {
   function alternativasPareja(recetas,ctx,ids,cons,i){
     const {R,m,con,sin}=lee(recetas,ids,cons); sin[i]=false;
     return opciones(R,i,m,ctx).filter(r=>r.id!==cons[i]).map(r=>{ const q=con.slice(); q[i]=r; return {id:r.id,c:total(m,q,ctx,sin)}; }).sort((a,b)=>a.c-b.c).map(x=>x.id);
+  }
+  // Cambia los platos de esos días que ya no encajan. antes: el contexto anterior al cambio; quietos: huecos que no se tocan.
+  // Primero prueba a cambiar solo esos platos; si así se rompe otra regla de la semana, mueve también algún otro.
+  function ajusta(recetas,ctx,antes,ids,cons,dias,quietos=[],azar=Math.random){
+    const porId=new Map(recetas.map(r=>[r.id,r])), mal=(id,i)=>porId.has(id)&&noEncaja(porId.get(id),i,ctx);
+    dias=dias.filter(i=>!quietos[i]&&(mal(ids[i],i)||mal(cons[i],i))); if(!dias.length) return null;
+    const lunesAJueves=(a,b)=>{ const {m,con}=lee(recetas,a,b); return m[4]?faltan([0,1,2,3].flatMap(i=>[m[i],con[i]]).filter(Boolean).map(r=>r._m)):0; };
+    const x={...ctx,ajuste:{ids,cons,dias}}, a=ids.slice(), b=cons.slice(), previos=new Set(avisos(recetas,antes,ids,cons));
+    for(const i of dias){
+      if(mal(a[i],i)){ const n=alternativas(recetas,x,a,b,i)[0]; if(n){ a[i]=n; const p=pareja(porId.get(n),i); if(!p) b[i]=null; else if(b[i]!==false&&!vale(porId.get(b[i]),porId.get(n),i)) b[i]=acompana(recetas,x,a,b,i); } }
+      if(mal(b[i],i)) b[i]=alternativasPareja(recetas,x,a,b,i)[0]||b[i]; }
+    if(!dias.some(i=>mal(a[i],i)||mal(b[i],i))&&avisos(recetas,ctx,a,b).every(t=>previos.has(t))&&lunesAJueves(a,b)<=lunesAJueves(ids,cons)) return {ids:a,cons:b};
+    const g=generar(recetas,x,ids.map((id,i)=>quietos[i]?id:null),cons.map((c,i)=>quietos[i]?c===null?undefined:c:c===false&&!dias.includes(i)?false:undefined),azar);
+    return {ids:g.ids,cons:g.cons.map((c,i)=>c||(cons[i]===false?false:null))};
   }
   // Qué días cuenta cada tipo de comida, sumando los dos platos.
   function reparto(recetas,ids,cons){ const {m,con}=lee(recetas,ids,cons), o=[]; for(const g of ['legumbres','hidratos','verduras','pescado']){ let d=[0,1,2,3,4].filter(i=>[m[i],con[i]].some(r=>r&&r.grupos[0]===g)); if(!d.length) d=[0,1,2,3,4].filter(i=>masCon(m,con,i)&BIT[g]); if(d.length) o.push([g,d]); } return o; }
@@ -172,6 +193,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,raiz,variante,variantes,temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,raiz,variante,variantes,temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

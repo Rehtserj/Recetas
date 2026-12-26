@@ -23,7 +23,7 @@ const conQue=r=>r.comida&&r.plato==='primero'&&r.unicoCon?.length?'Plato único 
 function muestra(d){d.showModal();d.focus();}
 document.querySelectorAll('dialog').forEach(d=>{const fuera=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};let empezo=false;
   d.addEventListener('pointerdown',e=>empezo=fuera(e));d.addEventListener('click',e=>{if(!empezo||!fuera(e))return;empezo=false;if(d.id==='ed')$('ecan').click();else{d.returnValue='';d.close();}});});
-let tt;function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500);}
+let tt;function toast(t,ms=3500){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms);}
 
 function guarda(path,data,borrar){const [c,id]=path.split('/');Datos.pon(c,id,borrar?null:data);return Promise.resolve();}
 const limpia=r=>{const {id,...x}=r;return x;};
@@ -228,9 +228,16 @@ $('sem').onclose=()=>{if($('sem').returnValue!=='si')return;const s=semana(),hay
   $('seml').querySelectorAll('[data-sinpez]').forEach(e=>s.sinPescado[+e.dataset.sinpez]=e.checked);
   // Si alguien vuelve a comer en casa, solo se elige plato para ese hueco.
   if(hay&&s.platos.some((p,i)=>!p&&s.gente[i]))rellena(s,s.platos.map(p=>!!p&&!!R(p.id)));ponSemana(s);toast('Semana guardada.');};
+// Al cambiar el tiempo de un día o lo del domingo, cambia los platos que ya no encajan. No toca lo hecho, lo fijado ni los días pasados.
+function reajusta(s,antes,dias){const hoy=clave(new Date()),quieto=s.platos.map((p,i)=>!p||!R(p.id)||!!p.fijo||partes(p).some(x=>x.hecho)||clave(mas(lunes,i%5))<hoy),ids=idsDe(s),cons=consDe(s);
+  const n=Motor.ajusta(usables(s),contexto(s),contexto(antes),ids,cons,dias,quieto);if(!n)return;const nuevos=[];
+  n.ids.forEach((id,i)=>{const p=s.platos[i],c=n.cons[i]||null;if(quieto[i]||!id||id===ids[i]&&c===(cons[i]||null))return;
+    const con=!c?(n.cons[i]===false&&Motor.pareja(R(id),i)?{id:null}:null):p.con?.id===c?p.con:{id:c};
+    s.platos[i]={...(id===ids[i]?p:{id})};if(con)s.platos[i].con=con;else delete s.platos[i].con;nuevos.push(`${DIAS[i%5]}, ${i<5?'comida':'cena'}: ${partes(s.platos[i]).map(x=>R(x.id).nombre).join(' y ')}`);});
+  if(nuevos.length)toast(`He cambiado ${nuevos.join('. ')}.`,6000);}
 const ponAjustes=s=>{D.ajustes={domingo:s.domingo};guarda('ajustes/general',D.ajustes).catch(()=>{});};
-$('domingo').onchange=e=>{const s=semana();s.domingo=e.target.checked;ponAjustes(s);ponSemana(s);};
-$('board').addEventListener('change',e=>{const i=e.target.dataset.tiempo;if(i===undefined)return;const s=semana();s.tiempo[i]=e.target.value;ponAjustes(s);ponSemana(s);document.querySelector(`[data-tiempo="${i}"]`)?.focus();});
+$('domingo').onchange=e=>{const s=semana();s.domingo=e.target.checked;reajusta(s,semana(),[0,1]);ponAjustes(s);ponSemana(s);};
+$('board').addEventListener('change',e=>{const i=e.target.dataset.tiempo;if(i===undefined)return;const s=semana();s.tiempo[i]=e.target.value;reajusta(s,semana(),[+i]);ponAjustes(s);ponSemana(s);document.querySelector(`[data-tiempo="${i}"]`)?.focus();});
 $('board').addEventListener('click',e=>{if(e.target.closest('[data-fuera]'))return $('quien').click();const b=e.target.closest('[data-hueco]');if(!b)return;const i=+b.dataset.hueco,p=semana().platos[i];p&&R(p.id)?ver(p.id,i):elegir(i,0);});
 $('recs').onclick=e=>{const b=e.target.closest('[data-receta]');if(b)ver(b.dataset.receta);};
 $('busca').oninput=()=>pintaRecetas();
