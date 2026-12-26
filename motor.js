@@ -95,7 +95,10 @@ const Motor = (() => {
       if(a.dias.includes(i)) for(const r of [m[i],q]) if(r&&noEncaja(r,i,ctx)) c+=600; }
     return c; }
   const opciones=(R,i,p,ctx)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&entra(r,i,ctx)&&r.id!==p[i].id):[];};
-  function total(m,con,ctx,sin){ let c=costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
+  // Platos que salen del congelador esta semana. ctx.congelados: 0 o 1, como mucho esos; de 2 en adelante, los que se quieren (si los hay). ctx.tope: máximo que se admite, si es otro.
+  function costeCongelados(m,con,ctx){ const q=ctx.congelados; if(q===undefined) return 0; const n=cuentaCongelados(m,con,ctx),t=ctx.tope??q; return n>t?(n-t)*400:q>1&&n<q?(q-n)*170:0; }
+  function cuentaCongelados(m,con,ctx){ let n=0; for(let i=0;i<10;i++){ if(m[i]&&m[i].congelado&&congelado(m[i],i,ctx)) n++; if(i<5&&con[i]&&con[i].congelado&&congelado(con[i],i,ctx)) n++; } return n; }
+  function total(m,con,ctx,sin){ let c=costeCongelados(m,con,ctx)+costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
   const vale=(r,p,i)=>!!r&&!!p&&r.id!==p.id&&pareja(p,i)===r.plato;
   // Elige a la vez platos y acompañantes. fijos y fijosCon: id que se respeta; false en fijosCon deja ese día sin acompañar.
   function generar(recetas,ctx,fijos=[],fijosCon=[],azar=Math.random){
@@ -134,6 +137,8 @@ const Motor = (() => {
   // Cambia los platos de esos días que ya no encajan. antes: el contexto anterior al cambio; quietos: huecos que no se tocan.
   // Primero prueba a cambiar solo esos platos; si así se rompe otra regla de la semana, mueve también algún otro.
   function ajusta(recetas,ctx,antes,ids,cons,dias,quietos=[],azar=Math.random){
+    // Lo que ya había de más del congelador se respeta: aquí solo se arreglan esos días.
+    if(ctx.congelados!==undefined){ const y=lee(recetas,ids,cons); ctx={...ctx,tope:Math.max(ctx.congelados,cuentaCongelados(y.m,y.con,antes))}; }
     const porId=new Map(recetas.map(r=>[r.id,r])), mal=(id,i)=>porId.has(id)&&noEncaja(porId.get(id),i,ctx);
     dias=dias.filter(i=>!quietos[i]&&(mal(ids[i],i)||mal(cons[i],i))); if(!dias.length) return null;
     const lunesAJueves=(a,b)=>{ const {m,con}=lee(recetas,a,b); return m[4]?faltan([0,1,2,3].flatMap(i=>[m[i],con[i]]).filter(Boolean).map(r=>r._m)):0; };
@@ -142,6 +147,10 @@ const Motor = (() => {
       if(mal(a[i],i)){ const n=alternativas(recetas,x,a,b,i)[0]; if(n){ a[i]=n; const p=pareja(porId.get(n),i); if(!p) b[i]=null; else if(b[i]!==false&&!vale(porId.get(b[i]),porId.get(n),i)) b[i]=acompana(recetas,x,a,b,i); } }
       if(mal(b[i],i)) b[i]=alternativasPareja(recetas,x,a,b,i)[0]||b[i]; }
     if(!dias.some(i=>mal(a[i],i)||mal(b[i],i))&&avisos(recetas,ctx,a,b).every(t=>previos.has(t))&&lunesAJueves(a,b)<=lunesAJueves(ids,cons)) return {ids:a,cons:b};
+    return cambiaPocos(recetas,x,ids,cons,dias,quietos,azar);
+  }
+  // Rehace lo que haga falta tocando los menos platos posibles.
+  function cambiaPocos(recetas,ctx,ids,cons,dias,quietos,azar=Math.random){ const x={...ctx,ajuste:{ids,cons,dias}};
     const g=generar(recetas,x,ids.map((id,i)=>quietos[i]?id:null),cons.map((c,i)=>quietos[i]?c===null?undefined:c:c===false&&!dias.includes(i)?false:undefined),azar);
     return {ids:g.ids,cons:g.cons.map((c,i)=>c||(cons[i]===false?false:null))};
   }
@@ -204,6 +213,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,limpiaCon,CL,hay,raiz,variante,variantes,temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,limpiaCon,CL,hay,raiz,variante,variantes,temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

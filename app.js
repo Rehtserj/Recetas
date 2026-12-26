@@ -43,15 +43,15 @@ async function confirma(){const hoy=clave(inicio()),este=clave(lunes);for(const 
   const x={...(D.menus.get(k)||m),memo:v};D.menus.set(k,x);guarda('menus/'+k,x).catch(()=>{});}
   return true;}
 function semana(k=clave(lunes)){const m=D.menus.get(k);return{platos:m?.platos?.length===10?m.platos.map((p,i)=>{if(!p)return null;const {con,...x}=p;return con&&(i<5||con.hecho)?{...x,con:{...con}}:x;}):Array(10).fill(null),
-  tiempo:m?.tiempo?.length===10?[...m.tiempo]:[...T0],domingo:m?.domingo??D.ajustes.domingo??true,gente:m?.gente?.length===10?[...m.gente]:Array(10).fill(2),tupper:m?.tupper?.length===5?[...m.tupper]:[...TUP],sinPescado:m?.sinPescado?.length===5?[...m.sinPescado]:[...SINP],antes:[...(m?.antes||[])]};}
+  tiempo:m?.tiempo?.length===10?[...m.tiempo]:[...T0],domingo:m?.domingo??D.ajustes.domingo??true,gente:m?.gente?.length===10?[...m.gente]:Array(10).fill(2),tupper:m?.tupper?.length===5?[...m.tupper]:[...TUP],sinPescado:m?.sinPescado?.length===5?[...m.sinPescado]:[...SINP],congelados:m?.congelados??1,antes:[...(m?.antes||[])]};}
 // Personas para las que se cocina un plato: lo que se haya puesto en el plato o, si no, los que comen ese día.
 const para=(s,i,p)=>p?.pers||s.gente[i]||2;
-function ponSemana(s){const k=clave(lunes),d={platos:s.platos,tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,antes:s.antes};D.menus.set(k,d);pinta();guarda('menus/'+k,d).catch(()=>{});}
+function ponSemana(s){const k=clave(lunes),d={platos:s.platos,tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,congelados:s.congelados,antes:s.antes};D.menus.set(k,d);pinta();guarda('menus/'+k,d).catch(()=>{});}
 const partes=p=>p?[p,p.con].filter(x=>x&&x.id):[], idsDe=s=>s.platos.map(p=>p?.id||null), consDe=s=>s.platos.map(p=>p?.con?p.con.id||false:null);
 function contexto(s){const k0=clave(lunes),men=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.max(1,Math.round(Math.abs(new Date(k)-new Date(k0))/6048e5)),m.memo||[...(m.antes||[]),...m.platos.flatMap(partes).map(x=>x.id)]]);
   // antes: lo que ya se hizo de un menú de esta misma semana que luego se rehízo.
   if(s.antes.length)men.push([1,s.antes]);
-  return{tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
+  return{tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,congelados:s.congelados,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
 // memo: ids que se hicieron de verdad esa semana, según lo que se contesta al hacer el menú siguiente. Sin memo, la semana está sin confirmar.
 // Semanas (su lunes) en las que se ha hecho una receta, de la más reciente a la más antigua.
 const veces=id=>[...D.menus].filter(([k,m])=>{const es=x=>raiz(x)===raiz(id);return m?.memo?m.memo.some(es):m?.antes?.some(es)||m?.platos?.some(p=>partes(p).some(x=>es(x.id)&&x.hecho));}).map(([k])=>k).sort().reverse();
@@ -253,19 +253,24 @@ $('gen').onclick=async()=>{if(!await confirma())return;const queda=s=>s.platos.m
   if(ids.length){const v=await pregunta('¿Qué habéis hecho de este menú?','Desmarca lo que no hayáis hecho. Lo marcado lo guardo en la memoria, para no repetirlo pronto.','Guardar y rehacer',ids,true);if(!v)return;s=semana();q=queda(s);s.antes=unicos([...s.antes,...v]);}
   rellena(s,q);ponSemana(s);};
 $('quien').onclick=()=>{const s=semana(),o=(i,q)=>{const p=s.platos[i],h=partes(p).some(x=>x.hecho);return`<select data-gente="${i}" aria-label="${q} del ${DIAS[i%5].toLowerCase()}"${h?' disabled':''}>${[[2,'2 personas'],[1,'1 persona'],[0,'Nadie']].map(([v,t])=>`<option value="${v}"${s.gente[i]===v?' selected':''}>${t}</option>`).join('')}</select>`;};
-  $('seml').innerHTML=DIAS.map((d,i)=>`<div class="row sp dia"><h3>${d}</h3><label class="ck"><input type="checkbox" data-sinpez="${i}"${s.sinPescado[i]?' checked':''}>Sin pescado</label></div><div class="dos"><div><span class="soft">Comida</span>${o(i,'Comida')}<label class="ck"><input type="checkbox" data-tupper="${i}"${s.tupper[i]?' checked':''}>De tupper</label></div><div><span class="soft">Cena</span>${o(i+5,'Cena')}</div></div>`).join('');$('sem').returnValue='';muestra($('sem'));};
+  $('semc').value=s.congelados;$('seml').innerHTML=DIAS.map((d,i)=>`<div class="row sp dia"><h3>${d}</h3><label class="ck"><input type="checkbox" data-sinpez="${i}"${s.sinPescado[i]?' checked':''}>Sin pescado</label></div><div class="dos"><div><span class="soft">Comida</span>${o(i,'Comida')}<label class="ck"><input type="checkbox" data-tupper="${i}"${s.tupper[i]?' checked':''}>De tupper</label></div><div><span class="soft">Cena</span>${o(i+5,'Cena')}</div></div>`).join('');$('sem').returnValue='';muestra($('sem'));};
 $('sem').onclose=()=>{if($('sem').returnValue!=='si')return;const s=semana(),hay=s.platos.some(Boolean);$('seml').querySelectorAll('select:not(:disabled)').forEach(e=>{const i=+e.dataset.gente;s.gente[i]=+e.value;if(!s.gente[i])s.platos[i]=null;});
   $('seml').querySelectorAll('[data-tupper]').forEach(e=>s.tupper[+e.dataset.tupper]=e.checked);
   $('seml').querySelectorAll('[data-sinpez]').forEach(e=>s.sinPescado[+e.dataset.sinpez]=e.checked);
+  const cong=+$('semc').value,cambia=cong!==s.congelados;s.congelados=cong;
   // Si alguien vuelve a comer en casa, solo se elige plato para ese hueco.
-  if(hay&&s.platos.some((p,i)=>!p&&s.gente[i]))rellena(s,s.platos.map(p=>!!p&&!!R(p.id)));ponSemana(s);toast('Semana guardada.');};
+  if(hay&&s.platos.some((p,i)=>!p&&s.gente[i]))rellena(s,s.platos.map(p=>!!p&&!!R(p.id)));if(!(hay&&cambia&&ajustaCongelados(s)))toast('Semana guardada.');ponSemana(s);};
 // Al cambiar el tiempo de un día o lo del domingo, cambia los platos que ya no encajan. No toca lo hecho, lo fijado ni los días pasados.
-function reajusta(s,antes,dias){const hoy=clave(new Date()),quieto=s.platos.map((p,i)=>!p||!R(p.id)||!!p.fijo||partes(p).some(x=>x.hecho||x.sacado)||clave(mas(lunes,i%5))<hoy),ids=idsDe(s),cons=consDe(s);
-  const n=Motor.ajusta(usables(s),contexto(s),contexto(antes),ids,cons,dias,quieto);if(!n)return;const nuevos=[];
+const intocables=s=>{const hoy=clave(new Date());return s.platos.map((p,i)=>!p||!R(p.id)||!!p.fijo||partes(p).some(x=>x.hecho||x.sacado)||clave(mas(lunes,i%5))<hoy);};
+function reajusta(s,antes,dias){const quieto=intocables(s);return aplicaCambios(s,Motor.ajusta(usables(s),contexto(s),contexto(antes),idsDe(s),consDe(s),dias,quieto),quieto);}
+// Al cambiar cuántos platos del congelador se quieren, mete o quita solo los que hacen falta.
+function ajustaCongelados(s){const quieto=intocables(s),us=usables(s),c=contexto(s),ids=idsDe(s),cons=consDe(s),n=Motor.cuentaCongelados(us,ids,cons,c);if(quieto.every(Boolean)||n===c.congelados||n<2&&c.congelados===1)return false;
+  const hecho=aplicaCambios(s,Motor.cambiaPocos(us,c,ids,cons,[],quieto),quieto),q=Motor.cuentaCongelados(us,idsDe(s),consDe(s),c);if(q<c.congelados&&c.congelados>1){toast(q?`Con lo que hay en el congelador solo encajan ${q}.`:'No hay nada en el congelador que encaje.',6000);return true;}return hecho;}
+function aplicaCambios(s,n,quieto){if(!n)return false;const ids=idsDe(s),cons=consDe(s),nuevos=[];
   n.ids.forEach((id,i)=>{const p=s.platos[i],c=n.cons[i]||null;if(quieto[i]||!id||id===ids[i]&&c===(cons[i]||null))return;
     const con=!c?(n.cons[i]===false&&Motor.pareja(R(id),i)?{id:null}:null):p.con?.id===c?p.con:{id:c};
     s.platos[i]={...(id===ids[i]?p:{id})};if(con)s.platos[i].con=con;else delete s.platos[i].con;nuevos.push(`${DIAS[i%5]}, ${i<5?'comida':'cena'}: ${partes(s.platos[i]).map(x=>R(x.id).nombre).join(' y ')}`);});
-  if(nuevos.length)toast(`He cambiado ${nuevos.join('. ')}.`,6000);}
+  if(nuevos.length)toast(`He cambiado ${nuevos.join('. ')}.`,nuevos.length>2?9000:6000);return nuevos.length>0;}
 const ponAjustes=s=>{D.ajustes={domingo:s.domingo};guarda('ajustes/general',D.ajustes).catch(()=>{});};
 $('domingo').onchange=e=>{const s=semana();s.domingo=e.target.checked;reajusta(s,semana(),[0,1]);ponAjustes(s);ponSemana(s);};
 $('s-menu').addEventListener('click',e=>{const b=e.target.closest('[data-fuera-k]');if(b)ponFuera(b.dataset.fueraK,+b.dataset.i,b.dataset.id);});
