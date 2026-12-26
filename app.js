@@ -72,15 +72,16 @@ function ver(id,i=null,pers,k=0){const s=semana(),h=i!==null?s.platos[i]:null,p=
   <h2>${esc(r.nombre)}</h2>
   <p class="soft" style="margin-top:6px">${r.grupos.map(x=>GRUPOS[x]).join(' y ')}${r.aguanta?' · Aguanta 2 días':''}${r.congelable?' · Se puede congelar':''}</p>
   ${p?`<div class="row" style="margin-top:14px">${p.hecho?'<button data-x="deshacer">Marcar como no hecho</button>':`<button class="pri" data-x="otro">Elígeme otro</button><button data-x="cambiar">Lo elijo yo</button>${cong?'<button data-x="hecho" data-n="-2">Hecho, del congelador</button>':`<button data-x="hecho" data-n="${r.congelable&&pers>2?pers-2:0}">Hecho para ${pers}${r.congelable&&pers>2?`, congelo ${pers-2}`:''}</button>`}`}<button data-x="fijar">${h.fijo?'Soltar':'Fijar este día'}</button>${falta?`<button data-x="pareja">Añadir un ${falta}</button>`:''}</div>`:''}
-  <div class="g2" style="margin-top:16px"><label class="f" style="margin:0">Tiempo de preparación<select id="v-tarda">${ops(TR,r.tarda)}</select></label>
-  <label class="f" style="margin:0">Cómo se sirve<select id="v-plato">${ops(PL,r.plato)}</select></label>
-  <label class="f" style="margin:0">Cuándo la tomamos<select id="v-cuando">${ops(CU,cuando(r))}</select></label>
-  <label class="ck"><input type="checkbox" id="v-finde"${r.finde?' checked':''}>Solo fines de semana</label>
+  <div style="margin-top:16px">
   <div><b>Raciones que quiero hacer</b><div class="step" style="margin-top:4px"><button data-x="menos" aria-label="Una ración menos"${pers<2?' disabled':''}>−</button><b aria-live="polite">${pers}</b><button data-x="mas" aria-label="Una ración más"${pers>19?' disabled':''}>+</button></div></div></div>
-  ${r.ingredientes.length?`<h3 style="margin-top:16px">Ingredientes${r.raciones?' para '+pers:''}</h3>${r.raciones?(pers!==r.raciones?`<p class="soft">Adaptados de la receta original, que es para ${r.raciones}.</p>`:''):'<p class="soft">No sé para cuántas raciones es esta receta, así que no puedo adaptarla. Pulsa Editar e indícalo.</p>'}<ul class="ing">${r.ingredientes.map(g=>`<li>${esc(Motor.escala(g,f))}</li>`).join('')}</ul>`:'<p style="margin-top:16px">Esta receta solo tiene el nombre. Pulsa Editar para apuntar los ingredientes y los pasos.</p>'}
+  ${r.ingredientes.length?`<h3 style="margin-top:16px">Ingredientes${r.raciones?' para '+pers:''}</h3>${r.raciones?(pers!==r.raciones?`<p class="soft">Adaptados de la receta original, que es para ${r.raciones}.</p>`:''):'<p class="soft">No sé para cuántas raciones es esta receta, así que no puedo adaptarla. Pulsa "Editar la receta" e indícalo.</p>'}<ul class="ing">${r.ingredientes.map(g=>`<li>${esc(Motor.escala(g,f))}</li>`).join('')}</ul>`:'<p style="margin-top:16px">Esta receta solo tiene el nombre. Pulsa "Editar la receta" para apuntar los ingredientes y los pasos.</p>'}
   ${r.pasos.length?`<h3 style="margin-top:16px">Pasos</h3>${r.raciones&&pers!==r.raciones&&r.pasos.some(x=>/\d\s*(g|gr|kg|ml|l)\b|cucharad|vaso/i.test(x))?`<p class="soft">Las cantidades que aparecen dentro de los pasos son las originales, para ${r.raciones}.</p>`:''}<ol>${r.pasos.map(g=>`<li>${esc(g)}</li>`).join('')}</ol>`:''}
   ${r.notas?`<p style="margin-top:12px"><b>Notas:</b> ${esc(r.notas)}</p>`:''}${/^https:\/\//.test(r.url)?`<p style="margin-top:12px"><a href="${esc(r.url)}">Ver el original</a></p>`:''}
-  <div class="row" style="margin-top:18px"><button data-x="editar">Editar</button></div>`;
+  <h3 style="margin-top:22px">Cómo la usa el menú</h3><div class="g2" style="margin-top:10px"><label class="f" style="margin:0">Tiempo de preparación<select id="v-tarda">${ops(TR,r.tarda)}</select></label>
+  <label class="f" style="margin:0">Cómo se sirve<select id="v-plato">${ops(PL,r.plato)}</select></label>
+  <label class="f" style="margin:0">Cuándo la tomamos<select id="v-cuando">${ops(CU,cuando(r))}</select></label>
+  <label class="ck"><input type="checkbox" id="v-finde"${r.finde?' checked':''}>Solo fines de semana</label></div>
+  <div class="row" style="margin-top:18px"><button data-x="editar">Editar la receta</button></div>`;
   if(!d.open)d.showModal();}
 const alternativas=(s,i,k)=>k?Motor.alternativasPareja(usables(s),contexto(s),idsDe(s),consDe(s),i):Motor.alternativas(usables(s),contexto(s),idsDe(s),i);
 function elegir(i,k=0){abierto={id:null,i,k};const s=semana(),x=parte(s,i,k),d=$('ver'),t=k?Motor.pareja(R(s.platos[i].id)):null,
