@@ -14,14 +14,19 @@ const Motor = (() => {
     for(let i=0;i<5;i++){ if(m[i]){ms.push(m[i]._m);if(m[i].grupos[0] in n)n[m[i].grupos[0]]++;} if(con[i]) ms.push(con[i]._m); const x=masCon(m,con,i); if(x&8) peces++; if(m[i]&&!(x&15)) c+=300; }
     c+=faltan(ms)*300; if(peces>1) c+=(peces-1)*250; for(const g in n) if(n[g]>2) c+=(n[g]-2)*30; return c; }
 
-  // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada}. Huecos 0-4 comidas, 5-9 cenas.
-  const congelado = (r,i,ctx) => !!r && r.congelado>=2 && !delDomingo(r,i,ctx);
+  // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper}. Huecos 0-4 comidas, 5-9 cenas.
+  const comen = (ctx,i) => ctx.gente?.[i]??2;
+  // Para uno solo cuenta si hay un envase de 1, para no descongelar de más.
+  const congelado = (r,i,ctx) => !!r && (comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2) && !delDomingo(r,i,ctx);
   const delDomingo = (r,i,ctx) => !!r && ctx.domingo && i<2 && r.aguanta;
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
 
+  const sinTupper = (r,i,ctx) => i<5&&!!ctx.tupper?.[i]&&r.tupper===false;
+
   function coste(m,ctx){ let c=0;
-    for(let i=0;i<10;i++){ const r=m[i]; if(!r){c+=1000;continue;}
+    for(let i=0;i<10;i++){ const r=m[i]; if(!r){if(comen(ctx,i)) c+=1000;continue;}
       if(pegaTiempo(r,i,ctx)) c+=100;
+      if(sinTupper(r,i,ctx)) c+=180;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
       if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
       const w=ctx.recientes&&ctx.recientes[r.id]; c+=costeMemoria(w);
@@ -51,6 +56,7 @@ const Motor = (() => {
     if(p.some(x=>x&&x.id===r.id)) c+=1300;
     const n=con.filter((x,k)=>x&&k!==i&&x.id===r.id).length; if(n) c+=n*(r.congelado>=2&&r.congelado<2*(n+1)?120:45);
     if(pegaTiempo(r,i,ctx)) c+=100;
+    if(sinTupper(r,i,ctx)) c+=180;
     if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
     if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
@@ -67,12 +73,12 @@ const Motor = (() => {
     const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), nada=Array(5).fill(null);
     const pc=R.filter(r=>entra(r,0,ctx)), pn=R.filter(r=>entra(r,5,ctx)), pool=i=>i<5?pc:pn;
     const t={primero:pc.filter(r=>r.plato==='primero'),segundo:pc.filter(r=>r.plato==='segundo')};
-    const de=a=>a.length?a[azar()*a.length|0]:null, libres=[...Array(10).keys()].filter(i=>!(fijos[i]&&id.has(fijos[i])));
+    const de=a=>a.length?a[azar()*a.length|0]:null, libres=[...Array(10).keys()].filter(i=>comen(ctx,i)&&!(fijos[i]&&id.has(fijos[i])));
     const sin=[0,1,2,3,4].map(i=>fijosCon[i]===false), quieto=i=>sin[i]||id.has(fijosCon[i]);
     const elige=(p,i)=>{const q=p&&pareja(p,i);return q?de(t[q]):null;};
     let mejor=null,mc=Infinity;
     for(let v=0;v<5;v++){
-      let m=Array.from({length:10},(_,i)=>libres.includes(i)?de(pool(i)):id.get(fijos[i])), con=nada.map((_,i)=>sin[i]?null:id.get(fijosCon[i])||elige(m[i],i)), c=total(m,con,ctx,sin);
+      let m=Array.from({length:10},(_,i)=>libres.includes(i)?de(pool(i)):comen(ctx,i)?id.get(fijos[i]):null), con=nada.map((_,i)=>sin[i]?null:id.get(fijosCon[i])||elige(m[i],i)), c=total(m,con,ctx,sin);
       if(c<mc){mc=c;mejor=[m.slice(),con.slice()];}
       for(let k=0,N=7000;k<N;k++){ const T=60*(1-k/N)+.5,n=m.slice(),q=con.slice();
         if(!libres.length||azar()<.25){ const i=azar()*5|0; if(quieto(i)||!m[i]) continue; q[i]=elige(m[i],i); if(!q[i]&&!con[i]) continue; }
@@ -100,11 +106,12 @@ const Motor = (() => {
   function reparto(recetas,ids,cons){ const {m,con}=lee(recetas,ids,cons), o=[]; for(const g of ['legumbres','hidratos','verduras','pescado']){ let d=[0,1,2,3,4].filter(i=>[m[i],con[i]].some(r=>r&&r.grupos[0]===g)); if(!d.length) d=[0,1,2,3,4].filter(i=>masCon(m,con,i)&BIT[g]); if(d.length) o.push([g,d]); } return o; }
   function avisos(recetas,ctx,ids,cons=[]){
     const id=new Map(prepara(recetas).map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null), out=[];
-    const vac=m.map((r,i)=>r?null:`${DIAS[i%5].toLowerCase()} (${i<5?'comida':'cena'})`).filter(Boolean);
+    const vac=m.map((r,i)=>r||!comen(ctx,i)?null:`${DIAS[i%5].toLowerCase()} (${i<5?'comida':'cena'})`).filter(Boolean);
     if(vac.length) out.push(`Sin plato: ${vac.join(', ')}. Faltan recetas que encajen ahí.`);
-    const con=[0,1,2,3,4].map(i=>id.get(cons[i])||null), dias=[0,1,2,3,4].map(i=>masCon(m,con,i)), platos=[...m.slice(0,5),...con].filter(Boolean).map(r=>r._m); let falta=0;
-    for(const g of ['legumbres','hidratos','verduras','pescado']) if(!dias.some(x=>x&BIT[g])){ falta++; out.push(`Falta un día de ${GRUPOS[g].toLowerCase()} en las comidas.`); }
-    if(!falta&&faltan(platos)) out.push('Las comidas no completan el reparto: un mismo plato no puede contar por dos tipos.');
+    const con=[0,1,2,3,4].map(i=>id.get(cons[i])||null), dias=[0,1,2,3,4].map(i=>masCon(m,con,i)), platos=[...m.slice(0,5),...con].filter(Boolean).map(r=>r._m); enCasa=[0,1,2,3,4].filter(i=>comen(ctx,i)).length; let falta=0;
+    // Con menos de 4 comidas en casa no se exige el reparto entero, aunque se intenta.
+    if(enCasa>=4) for(const g of ['legumbres','hidratos','verduras','pescado']) if(!dias.some(x=>x&BIT[g])){ falta++; out.push(`Falta un día de ${GRUPOS[g].toLowerCase()} en las comidas.`); }
+    if(enCasa>=4&&!falta&&faltan(platos)) out.push('Las comidas no completan el reparto: un mismo plato no puede contar por dos tipos.');
     if(dias.filter(x=>x&8).length>1) out.push('Hay más de una comida con pescado.');
     dias.forEach((x,i)=>{ if(m[i]&&!(x&15)) out.push(`${DIAS[i]}: la comida no lleva legumbres, hidratos, verduras ni pescado.`); });
     m.forEach((r,i)=>{ if(!r) return; const d=DIAS[i%5], q=i<5?'comida':'cena';
@@ -113,6 +120,7 @@ const Motor = (() => {
       if(i>=5&&m[i-5]&&(m[i-5].grupos[0]===r.grupos[0]||(r._b&&r._b===m[i-5]._b))) out.push(`${d}: la comida y la cena se parecen.`);
       if(ids.indexOf(r.id)<i) out.push(`${r.nombre} sale dos veces.`);
       const t=pareja(r,i), a=id.get(cons[i]);
+      for(const x of [r,a]) if(x&&sinTupper(x,i,ctx)) out.push(`${d}: ${x.nombre} no vale para tupper.`);
       for(const x of [r,a]) if(x&&!deTemporada(x,ctx)) out.push(`${d}, ${q}: ${x.nombre} es de ${x.temporada}.`);
       if(t&&!a&&cons[i]!==false) out.push(`${d}, ${q}: ${r.nombre} necesita un ${t} y no hay ninguno que encaje.`);
       if(a){ if(pegaTiempo(a,i,ctx)) out.push(`${d}, ${q}: ${a.nombre} tarda mucho y ese día tienes poco tiempo.`);
@@ -130,7 +138,7 @@ const Motor = (() => {
   function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
