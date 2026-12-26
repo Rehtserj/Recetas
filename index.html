@@ -72,7 +72,7 @@ section>*+*{margin-top:12px}
  <div class="row sp"><div class="row"><button id="prev" aria-label="Semana anterior">‹</button><h2 id="semana"></h2><button id="next" aria-label="Semana siguiente">›</button></div>
  <button id="gen" class="pri">Hacer el menú</button></div>
  <label class="ck"><input type="checkbox" id="domingo">Este domingo cocino la comida del lunes y del martes</label>
- <p class="soft" id="ayuda">Indica en cada hueco cuánto tiempo tienes. Poco: hasta 20 minutos. Normal: hasta 45.</p>
+ <p class="soft" id="ayuda">Indica en cada hueco si tienes poco tiempo. Ahí el menú pone platos rápidos, congelados o hechos el domingo.</p>
  <div id="board"></div>
  <div id="avisos"></div>
  <div id="compra"></div>
@@ -104,7 +104,7 @@ section>*+*{margin-top:12px}
  <label class="f">Nombre<input id="e-nombre" required maxlength="120"></label>
  <fieldset><legend>Tipo de plato (marca todos los que cumpla)</legend><div class="chips" id="e-grupos"></div></fieldset>
  <fieldset><legend>Lo tomamos en (sin marcar, no entra en el menú)</legend><div class="chips"><label class="ck"><input type="checkbox" id="e-comida">Comida</label><label class="ck"><input type="checkbox" id="e-cena">Cena</label></div></fieldset>
- <div class="g2"><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><label class="f">Minutos de preparación<input id="e-minutos" type="number" min="0" max="600" inputmode="numeric"></label><label class="f">Raciones de la receta<input id="e-raciones" type="number" min="0" max="20" inputmode="numeric"></label></div>
+ <div class="g2"><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><label class="f">Tiempo de preparación<select id="e-tarda"><option value="poco">Se tarda poco</option><option value="mucho">Se tarda mucho</option></select></label><label class="f">Raciones de la receta<input id="e-raciones" type="number" min="0" max="20" inputmode="numeric"></label></div>
  <label class="ck"><input type="checkbox" id="e-aguanta">Aguanta 2 días en la nevera</label>
  <label class="ck"><input type="checkbox" id="e-congelable">Se puede congelar</label>
  <label class="f">Para hacerla sin gluten<input id="e-gluten" placeholder="Qué cambiar o comprobar"></label>
