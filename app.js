@@ -88,10 +88,9 @@ function pintaCosas(){const l=[...D.congelador].map(([id,c])=>({id,nombre:'',tip
   $('cosas').innerHTML=(Object.entries(TC).map(([k,t])=>[t,l.filter(c=>c.tipo===k&&hay(c))]).filter(([,x])=>x.length).map(([t,x])=>`<h3>${t}</h3><ul class="cosas">${x.map(li).join('')}</ul>`).join('')||'<p class="empty">Todavía no has apuntado nada.</p>')+(fin.length?`<details><summary>Se ha acabado (${fin.length})</summary><ul class="cosas">${fin.map(li).join('')}</ul></details>`:'');}
 let cosa=null;
 function editaCosa(id=null){cosa=id;const c=D.congelador.get(id)||{nombre:'',tipo:'carne',unidad:'',paq:[]},n=c.paq||[];$('cot').textContent=c.nombre||'Añadir al congelador';$('co-nombre').value=c.nombre;$('co-tipo').value=c.tipo;$('co-unidad').value=c.unidad||'';$('co-paq').value=n.join('+');$('coerr').textContent='';
-  $('cosaca').innerHTML=n.length?'<span>Sacar un paquete:</span>'+[...new Set(n)].map(x=>`<button type="button" data-saca="${x}">${c.unidad==='g'?x+' g':'De '+x}</button>`).join(''):'';$('coborra').hidden=!id;if(!$('co').open)$('co').showModal();}
+  $('cosaca').innerHTML=n.length?'<span>Sacar un paquete:</span>'+[...new Set(n)].map(x=>`<button type="button" data-saca="${x}">${c.unidad==='g'?x+' g':'De '+x}</button>`).join(''):'';$('coborra').hidden=!id;$('coya').hidden=true;if(!$('co').open)$('co').showModal();}
 const ponCosa=(id,c)=>{if(c)D.congelador.set(id,c);else D.congelador.delete(id);pintaCosas();guarda('congelador/'+id,c,!c).catch(()=>{});};
-function pintaCong(){pintaCosas();const l=recetas(),c=l.filter(r=>r.congelado>0),v=$('congsel').value;
-  $('congsel').innerHTML=[...l.filter(r=>r.congelable),...l.filter(r=>!r.congelable)].map(r=>`<option value="${esc(r.id)}">${esc(r.nombre)}</option>`).join('');if(v)$('congsel').value=v;$('congadd').disabled=!l.length;
+function pintaCong(){pintaCosas();const l=recetas(),c=l.filter(r=>r.congelado>0);
   $('cong').innerHTML=c.map(r=>`<section class="cong"><div class="row sp"><h3>${esc(r.nombre)}</h3><b>${r.congelado===1?'1 ración':r.congelado+' raciones'}</b></div>${[...new Set(r.envases)].map(n=>{const k=r.envases.filter(x=>x===n).length;return`<div class="env"><span><span class="tapers" aria-hidden="true">${`<i>${n}</i>`.repeat(Math.min(k,8))}</span>${k===1?'1 envase':k+' envases'} de ${n===1?'1 ración':n+' raciones'}</span><span class="step"><button data-cong="-1" data-n="${n}" data-id="${esc(r.id)}" aria-label="Quitar un envase de ${n} de ${esc(r.nombre)}">−</button><button data-cong="1" data-n="${n}" data-id="${esc(r.id)}" aria-label="Añadir un envase de ${n} de ${esc(r.nombre)}">+</button></span></div>`;}).join('')}${r.congelado<2?'<p class="soft">No llega para los dos, así que el menú no lo usará solo.</p>':''}</section>`).join('')||'<p class="empty">El congelador está vacío. Elige arriba un plato y añade sus envases.</p>';}
 function pintaPend(){const p=[...D.pendientes.entries()];$('pend').innerHTML=p.length?`<h3>Enlaces guardados</h3><div class="list">${p.map(([id,x])=>`<div><a href="${/^https:\/\//.test(x.url)?esc(x.url):'#'}" style="overflow-wrap:anywhere">${esc(x.url)}</a><span class="row"><button data-usa="${esc(id)}">Usar</button><button data-pend="${esc(id)}">Quitar</button></span></div>`).join('')}</div>`:'';}
 function pintaBorr(){$('borr').innerHTML=borradores.length?`<h3>Revisa antes de guardar</h3><div class="cards">${borradores.map((r,i)=>`<div class="tile" style="--c:${COL[r.grupos[0]]}">${dib(r.grupos[0])}<button data-borr="${i}"><strong>${esc(r.nombre||'Sin nombre')}</strong><span class="tags"><span>${r.grupos.map(x=>GRUPOS[x]).join(' y ')}</span><span>Revisar y guardar</span></span></button></div>`).join('')}</div>`:'';}
@@ -214,6 +213,8 @@ $('busca').oninput=()=>pintaRecetas();
 $('tipos').onclick=e=>{const t=e.target.closest('[data-tipo]');if(t){ver1=t.dataset.tipo;pintaRecetas();$('tipos').querySelector(`[data-tipo=${ver1}]`).focus();}};
 $('indice').onclick=e=>{const t=e.target.closest('[data-ir]');if(t)$('cat-'+t.dataset.ir).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});};
 $('nueva').onclick=()=>edita(null);
+$('co-nombre').oninput=()=>{const b=plano($('co-nombre').value),l=cosa||!b?[]:[...D.congelador].filter(([,c])=>plano(c.nombre).includes(b)).slice(0,6);$('coya').hidden=!l.length;$('coya').innerHTML=l.map(([id,c])=>`<button type="button" data-ya="${esc(id)}">${esc(c.nombre)} (${paqTexto(c).toLowerCase()})</button>`).join('')+(l.length?'<button type="button" data-ya="">Otro: añadirlo como nuevo</button>':'');};
+$('coya').onclick=e=>{const b=e.target.closest('[data-ya]');if(!b)return;$('coya').hidden=true;if(b.dataset.ya)editaCosa(b.dataset.ya);else $('co-paq').focus();};
 $('cosanueva').onclick=()=>editaCosa();
 $('cosas').onclick=e=>{const b=e.target.closest('[data-cosa]');if(b)editaCosa(b.dataset.cosa);};
 $('cosaca').onclick=e=>{const b=e.target.closest('[data-saca]');if(!b)return;const c=D.congelador.get(cosa);if(!c)return;const x={...c,paq:Motor.quita(c.paq,[+b.dataset.saca])};$('co').close();ponCosa(cosa,x);toast(`${c.nombre}: has sacado ${b.dataset.saca}${c.unidad==='g'?' g':''}. ${x.paq.length?'Queda '+paqTexto(x):'No queda más'}.`);};
@@ -222,7 +223,21 @@ $('cof').onsubmit=e=>{e.preventDefault();const nombre=$('co-nombre').value.trim(
   const nuevo=!cosa;ponCosa(cosa||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{nombre,tipo:$('co-tipo').value,unidad:$('co-unidad').value,paq,duda:!paq.length&&(nuevo||!!D.congelador.get(cosa)?.duda)});$('co').close();toast('Congelador guardado.');};
 $('cocan').onclick=()=>$('co').close();
 $('coborra').onclick=()=>{ponCosa(cosa,null);$('co').close();toast('Quitado de la lista.');};
-$('congadd').onclick=()=>{const r=R($('congsel').value),n=+$('congn').value;if(r){ponReceta(conEnv(r,[...r.envases,n]));toast(`${r.nombre}: 1 envase de ${n} al congelador.`);}};
+// Buscador de platos para el congelador. congid: el elegido; 'otro' si se escribe uno nuevo.
+let congid=null;
+function pintaBusca(){const t=$('congq').value.trim(),b=plano(t),l=recetas().filter(r=>!b||plano(r.nombre).includes(b)).sort((x,y)=>y.congelable-x.congelable);
+  $('congr').innerHTML=l.map(r=>`<button type="button" data-plato="${esc(r.id)}">${esc(r.nombre)}</button>`).join('')+`<button type="button" data-plato="otro">${t?`Otro: añadir «${esc(t)}» como nuevo`:'Otro: escribir uno nuevo'}</button>`;$('congr').hidden=false;}
+$('congcat').innerHTML=Object.entries(GRUPOS).filter(([k])=>k!=='salsas').map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('congq').onfocus=()=>{if(!congid)pintaBusca();};
+$('congq').oninput=()=>{if(congid==='otro'&&$('congq').value)return;congid=null;$('congnuevo').hidden=true;$('congq').placeholder='Buscar un plato';pintaBusca();};
+$('congr').onclick=e=>{const b=e.target.closest('[data-plato]');if(!b)return;congid=b.dataset.plato;$('congr').hidden=true;$('congnuevo').hidden=congid!=='otro';
+  if(congid==='otro'){$('congq').placeholder='Escribe el nombre';$('congq').focus();}else{$('congq').value=R(congid).nombre;$('congadd').focus();}};
+function limpiaBusca(){congid=null;$('congq').value='';$('congq').placeholder='Buscar un plato';$('congr').hidden=true;$('congnuevo').hidden=true;}
+$('congq').addEventListener('search',()=>{if(!$('congq').value){limpiaBusca();pintaBusca();}});
+$('congadd').onclick=()=>{const t=$('congq').value.trim(),n=+$('congn').value;let r=recetas().find(x=>plano(x.nombre)===plano(t))||(congid&&congid!=='otro'?R(congid):null);const nuevo=!r&&congid==='otro'&&t;
+  if(!r&&!nuevo){toast(congid==='otro'?'Escribe el nombre del plato.':'Elige un plato de la lista o pulsa Otro.');if(congid!=='otro')pintaBusca();return;}
+  if(nuevo)r={...Motor.normal({nombre:t,grupos:[$('congcat').value],comida:true,cena:true,congelable:true,tarda:'poco'}),id:'r-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+  ponReceta(conEnv(r,[...r.envases,n]));limpiaBusca();toast(`${r.nombre}: 1 envase de ${n} al congelador.${nuevo?' También está en Recetas, por si quieres completarla.':''}`);};
 $('cong').onclick=e=>{const b=e.target.closest('[data-cong]');if(b){const r=R(b.dataset.id),n=+b.dataset.n;ponReceta(conEnv(r,+b.dataset.cong>0?[...r.envases,n]:Motor.quita(r.envases,[n])));document.querySelector(`[data-cong="${b.dataset.cong}"][data-n="${n}"][data-id="${b.dataset.id}"]`)?.focus();}};
 $('pend').onclick=e=>{const u=D.pendientes.get(e.target.dataset.usa);if(u){$('aurl').value=u.url;verIG();recuerda();$('aurl').focus();return;}const id=e.target.dataset.pend;if(id){D.pendientes.delete(id);guarda('pendientes/'+id,null,true).catch(()=>{});pinta();}};
 $('borr').onclick=e=>{const b=e.target.closest('[data-borr]');if(b)edita(borradores[b.dataset.borr],+b.dataset.borr);};
