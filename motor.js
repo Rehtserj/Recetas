@@ -31,9 +31,9 @@ const Motor = (() => {
       if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
       if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
-      const w=ctx.recientes&&ctx.recientes[r.id]; c+=costeMemoria(w);
+      const w=ctx.recientes&&ctx.recientes[r._r]; c+=costeMemoria(w);
       for(let j=0;j<i;j++){ const s=m[j]; if(!s) continue;
-        if(s.id===r.id) c+=1300;
+        if(s._r===r._r) c+=1300;
         else if(s._b&&s._b===r._b) c+=i-j===5?200:(i<5)===(j<5)?40:18;
       }
       if(i>=5){ const l=m[i-5]; if(l){ if(l.grupos[0]===r.grupos[0]) c+=130; else if(l._m&r._m) c+=45; }
@@ -47,15 +47,20 @@ const Motor = (() => {
   const entra = (r,i,ctx) => (i<5?r.comida:r.cena)&&!r.finde&&deTemporada(r,ctx);
   // Memoria de otras semanas. menus: [[semanas de distancia, [ids]]]. Da a cada receta las semanas que hace que no sale;
   // la que nunca ha salido cuenta como si llevara esperando más que todo el historial.
-  function memoria(recetas,menus){ const h=menus.reduce((a,[n])=>Math.max(a,n),0), o={}; if(!h) return o; for(const r of recetas) o[r.id]=h+5; for(const [n,ids] of menus) for(const x of ids) if(x in o) o[x]=Math.min(o[x],n); return o; }
+  function memoria(recetas,menus){ const h=menus.reduce((a,[n])=>Math.max(a,n),0), o={}; if(!h) return o; for(const r of recetas) o[r.id]=h+5; for(const [n,ids] of menus) for(const y of ids){ const x=raiz(y); if(x in o) o[x]=Math.min(o[x],n); } return o; }
   // Recién servido cuesta mucho; cuanto más tiempo lleva sin salir, más se favorece.
   const costeMemoria = w => w?110*Math.exp(-(w-1)/3)-2*Math.min(w,30):0;
-  const prepara = rs => rs.map(r=>({...r,_m:mascara(r),_b:clave(r.base)}));
+  // Un primero al que se le pone pollo, pavo, carne picada, filete empanado o huevo pasa a plato único. La variante no se guarda: se calcula, con id "receta~pollo".
+  const CON = {pollo:['Pollo','pollo'],pavo:['Pavo','pollo'],picada:['Carne picada','carne'],filete:['Filete empanado','carne'],huevo:['Huevo','huevos']};
+  const raiz = id => String(id||'').split('~')[0];
+  function variante(r,x){ if(!r||!CON[x]) return undefined; const [n,g]=CON[x]; return {...r,id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],grupos:[...new Set([...r.grupos,g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,envases:[],congelado:0}; }
+  const variantes = rs => rs.flatMap(r=>[r,...(r.plato==='primero'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
+  const prepara = rs => rs.map(r=>({...r,_r:raiz(r.id),_m:mascara(r),_b:clave(r.base)}));
   // Solo en las comidas: a cada primero le corresponde un segundo, y al revés. La cena es siempre un solo plato. Las cremas pueden repetirse para dos días.
   const pareja = (r,i) => i>=5?null:r&&r.plato==='segundo'?'primero':r&&r.plato==='primero'?'segundo':null;
   function costePareja(r,i,p,con,ctx){ // p: platos principales, con: acompañamientos ya puestos
     const main=p[i], j=i<5?i+5:i-5, otros=[p[j],con[j]].filter(Boolean); let c=0;
-    if(p.some(x=>x&&x.id===r.id)) c+=1300;
+    if(p.some(x=>x&&x._r===r._r)) c+=1300;
     const n=con.filter((x,k)=>x&&k!==i&&x.id===r.id).length; if(n) c+=n*(r.congelado>=2&&r.congelado<2*(n+1)?120:45);
     if(pegaTiempo(r,i,ctx)) c+=100;
     if(sinTupper(r,i,ctx)) c+=180;
@@ -64,8 +69,8 @@ const Motor = (() => {
     if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
     if((r._m&main._m)&2) c+=40;
-    for(const o of otros){ if(o.id===r.id) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
-    const w=ctx.recientes&&ctx.recientes[r.id]; c+=costeMemoria(w)*.6;
+    for(const o of otros){ if(o._r===r._r) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
+    const w=ctx.recientes&&ctx.recientes[r._r]; c+=costeMemoria(w)*.6;
     return c;
   }
   const opciones=(R,i,p,ctx)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&entra(r,i,ctx)&&r.id!==p[i].id):[];};
@@ -99,7 +104,7 @@ const Motor = (() => {
   function acompana(recetas,ctx,ids,cons,i){ const x=lee(recetas,ids,cons); x.sin[i]=false; const r=mejorCon(x.R,x.m,x.con,ctx,x.sin,i); return r?r.id:null; }
   function alternativas(recetas,ctx,ids,cons,i){
     const {R,m,con,sin}=lee(recetas,ids,cons);
-    return R.filter(r=>entra(r,i,ctx)&&!ids.includes(r.id)).map(r=>{ const n=m.slice(),q=con.slice(); n[i]=r; if(i<5&&!vale(q[i],r,i)) q[i]=pareja(r,i)?mejorCon(R,n,q,ctx,sin,i):null; return {id:r.id,c:total(n,q,ctx,sin)}; }).sort((a,b)=>a.c-b.c).map(x=>x.id);
+    return R.filter(r=>entra(r,i,ctx)&&!ids.some((x,j)=>x&&(j===i?x===r.id:raiz(x)===r._r))).map(r=>{ const n=m.slice(),q=con.slice(); n[i]=r; if(i<5&&!vale(q[i],r,i)) q[i]=pareja(r,i)?mejorCon(R,n,q,ctx,sin,i):null; return {id:r.id,c:total(n,q,ctx,sin)}; }).sort((a,b)=>a.c-b.c).map(x=>x.id);
   }
   function alternativasPareja(recetas,ctx,ids,cons,i){
     const {R,m,con,sin}=lee(recetas,ids,cons); sin[i]=false;
@@ -121,7 +126,7 @@ const Motor = (() => {
       if(pegaTiempo(r,i,ctx)) out.push(`${d}, ${q}: ${r.nombre} tarda mucho y ese día tienes poco tiempo.`);
       if(ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx)) out.push(`${d}: ${r.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
       if(i>=5&&m[i-5]&&(m[i-5].grupos[0]===r.grupos[0]||(r._b&&r._b===m[i-5]._b))) out.push(`${d}: la comida y la cena se parecen.`);
-      if(ids.indexOf(r.id)<i) out.push(`${r.nombre} sale dos veces.`);
+      if(m.findIndex(x=>x&&x._r===r._r)<i) out.push(`${r.nombre} sale dos veces.`);
       const t=pareja(r,i), a=id.get(cons[i]);
       for(const x of [r,a]) if(x&&sinTupper(x,i,ctx)) out.push(`${d}: ${x.nombre} no vale para tupper.`);
       for(const x of [r,a]) if(x&&pezNo(x,i,ctx)) out.push(`${d}, ${q}: ${x.nombre} lleva pescado y ese día no queréis.`);
@@ -129,7 +134,7 @@ const Motor = (() => {
       if(t&&!a&&cons[i]!==false) out.push(`${d}, ${q}: ${r.nombre} necesita un ${t} y no hay ninguno que encaje.`);
       if(a){ if(pegaTiempo(a,i,ctx)) out.push(`${d}, ${q}: ${a.nombre} tarda mucho y ese día tienes poco tiempo.`);
         if(ctx.domingo&&i<2&&!a.aguanta&&!congelado(a,i,ctx)) out.push(`${d}: ${a.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
-        const k=i<5?i+5:i-5; if(m[k]&&(a.id===m[k].id||(a._b&&a._b===m[k]._b))&&i>=5) out.push(`${d}: la comida y la cena se parecen.`); }
+        const k=i<5?i+5:i-5; if(m[k]&&(a._r===m[k]._r||(a._b&&a._b===m[k]._b))&&i>=5) out.push(`${d}: la comida y la cena se parecen.`); }
     });
     return out;
   }
@@ -142,7 +147,7 @@ const Motor = (() => {
   function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,unicoCon:Object.keys(CON).filter(x=>Array.isArray(r.unicoCon)&&r.unicoCon.includes(x)),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
@@ -160,6 +165,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,raiz,variante,variantes,temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;
