@@ -45,10 +45,8 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:#1d3fae;flex:non
 .tile strong+strong,.tile .tags+strong{margin-top:6px}button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tile strong{display:block;font-size:16px;line-height:1.2;overflow-wrap:break-word}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tags span{background:#ffffffa6;border-radius:4px;padding:0 6px;font-size:12.5px;font-weight:600}
-.copo{display:inline-block;width:15px;height:15px;vertical-align:-2px;flex:none}.tile .copo{position:static;width:15px;opacity:1;margin-inline-end:5px}
+.copo{display:inline-block;width:15px;height:15px;vertical-align:-2px;flex:none}.tile .copo{position:static;width:18px;height:18px;vertical-align:-3px;opacity:1;margin-inline-start:5px}
 #sacar{background:#8bcfee;color:#141b3c;border-radius:8px;padding:12px 14px;margin-bottom:14px}#sacar h2{font-size:17px}#sacar .row{margin-top:8px;justify-content:space-between;flex-wrap:nowrap}#sacar button{flex:none;background:#fff;border-color:#fff;color:#141b3c}
-.saca{display:flex;gap:6px;align-items:center;width:100%;min-height:32px;padding:3px 8px;margin:4px 0 2px;border:0;background:#8bcfee59;font-size:13.5px;line-height:1.25;text-align:start;font-weight:600}.saca[aria-pressed=true]{box-shadow:none;text-decoration:line-through;opacity:.7}
-#antes:not(:empty){margin-top:10px}
 #board .tile{min-height:var(--alto,92px)}
 .tile.ok strong{text-decoration:line-through}
 .tile.no{background:var(--field);color:var(--ink);border:2px dashed var(--line)}
@@ -101,7 +99,6 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
  <div class="ctl"><div class="row"><button id="prev" aria-label="Semana anterior">‹</button><h2 id="semana"></h2><button id="next" aria-label="Semana siguiente">›</button></div>
  <label class="ck"><input type="checkbox" id="domingo">Cocino el domingo para lunes y martes</label>
  <div class="row der"><button id="quien">Editar la semana</button><button id="gen" class="pri">Hacer el menú</button></div></div>
- <div id="antes"></div>
  <div id="board"></div>
  <div id="avisos"></div>
  <div id="compra"></div>
