@@ -6,7 +6,7 @@ const P='fill="none" stroke="#141b3c" stroke-width="7" stroke-linecap="round" st
 const DIB={legumbres:`<path ${P} d="M15 70C10 30 45 10 60 30s25 10 27 32-30 34-45 18-22 8-27-10z"/>`,hidratos:`<path ${P} d="M50 95V20M50 45C30 45 28 28 28 22c14 0 22 8 22 23zm0 0c20 0 22-17 22-23-14 0-22 8-22 23zm0 26C30 71 28 54 28 48c14 0 22 8 22 23zm0 0c20 0 22-17 22-23-14 0-22 8-22 23z"/>`,verduras:`<path ${P} d="M15 85C10 40 40 12 88 12c2 48-24 80-73 73zm0 0L62 38"/>`,pescado:`<path ${P} d="M8 50c18-30 48-30 66 0-18 30-48 30-66 0zm66 0 20-20v40zM28 45h1"/>`,carne:`<path ${P} d="M40 62C20 40 38 10 62 14s34 34 12 50c-10 7-24 6-34-2zm0 0L20 82m-8-4 14 14"/>`,huevos:`<path ${P} d="M50 10c18 0 32 30 32 48S68 90 50 90 18 76 18 58s14-48 32-48z"/>`,otros:`<path ${P} d="M12 50h76c0 22-16 36-38 36S12 72 12 50zM35 35c-6-8 6-12 0-20m22 20c-6-8 6-12 0-20"/>`};
 DIB.pollo=DIB.carne;
 const dib=g=>`<svg viewBox="0 0 100 100" aria-hidden="true">${DIB[g]||DIB.otros}</svg>`;
-const T0=Array(10).fill('mucho'), TUP=[true,true,true,true,false]; // De lunes a jueves se come de tupper; el viernes, en casa.
+const T0=Array(10).fill('mucho'), TUP=[true,true,true,true,false], SINP=[false,false,false,false,true]; // De lunes a jueves se come de tupper; el viernes, en casa y sin pescado.
 const TN={poco:'Poco tiempo',mucho:'Con tiempo'}, TR={poco:'Se tarda poco',mucho:'Se tarda mucho'}, PL={unico:'Plato único',primero:'Primer plato',segundo:'Segundo plato'}, CU={comida:'Solo comida',cena:'Solo cena',ambas:'Comida y cena',no:'No entra en el menú'}, TE={verano:'De verano',invierno:'De invierno'};
 const cuando=r=>r.comida?(r.cena?'ambas':'comida'):r.cena?'cena':'no', servir=r=>r.grupos[0]==='salsas'||!r.comida?'':PL[r.plato]+(r.cena&&r.plato!=='unico'?' en la comida':''), deCuando=v=>({comida:v==='comida'||v==='ambas',cena:v==='cena'||v==='ambas'});
 
@@ -33,13 +33,13 @@ async function confirma(){const hoy=clave(inicio());for(const [k,m] of [...D.men
   const x={...(D.menus.get(k)||m),memo:v==='si'?[...$('meml').querySelectorAll('input:checked')].map(e=>e.value):[]};D.menus.set(k,x);guarda('menus/'+k,x).catch(()=>{});}
   return true;}
 function semana(k=clave(lunes)){const m=D.menus.get(k);return{platos:m?.platos?.length===10?m.platos.map((p,i)=>{if(!p)return null;const {con,...x}=p;return con&&(i<5||con.hecho)?{...x,con:{...con}}:x;}):Array(10).fill(null),
-  tiempo:m?.tiempo?.length===10?[...m.tiempo]:[...(D.ajustes.tiempo||T0)],domingo:m?.domingo??D.ajustes.domingo??true,gente:m?.gente?.length===10?[...m.gente]:Array(10).fill(2),tupper:m?.tupper?.length===5?[...m.tupper]:[...TUP]};}
+  tiempo:m?.tiempo?.length===10?[...m.tiempo]:[...(D.ajustes.tiempo||T0)],domingo:m?.domingo??D.ajustes.domingo??true,gente:m?.gente?.length===10?[...m.gente]:Array(10).fill(2),tupper:m?.tupper?.length===5?[...m.tupper]:[...TUP],sinPescado:m?.sinPescado?.length===5?[...m.sinPescado]:[...SINP]};}
 // Personas para las que se cocina un plato: lo que se haya puesto en el plato o, si no, los que comen ese día.
 const para=(s,i,p)=>p?.pers||s.gente[i]||2;
-function ponSemana(s){const k=clave(lunes),d={platos:s.platos,tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper};D.menus.set(k,d);pinta();guarda('menus/'+k,d).catch(()=>{});}
+function ponSemana(s){const k=clave(lunes),d={platos:s.platos,tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado};D.menus.set(k,d);pinta();guarda('menus/'+k,d).catch(()=>{});}
 const partes=p=>p?[p,p.con].filter(x=>x&&x.id):[], idsDe=s=>s.platos.map(p=>p?.id||null), consDe=s=>s.platos.map(p=>p?.con?p.con.id||false:null);
 function contexto(s){const k0=clave(lunes),men=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.max(1,Math.round(Math.abs(new Date(k)-new Date(k0))/6048e5)),m.memo||m.platos.flatMap(partes).map(x=>x.id)]);
-  return{tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
+  return{tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
 // memo: ids que se hicieron de verdad esa semana, según lo que se contesta al hacer el menú siguiente. Sin memo, la semana está sin confirmar.
 // Semanas (su lunes) en las que se ha hecho una receta, de la más reciente a la más antigua.
 const veces=id=>[...D.menus].filter(([k,m])=>m?.memo?m.memo.includes(id):m?.platos?.some(p=>partes(p).some(x=>x.id===id&&x.hecho))).map(([k])=>k).sort().reverse();
@@ -180,9 +180,10 @@ function rellena(s,queda){const {ids,cons:con}=Motor.generar(usables(s),contexto
   s.platos=ids.map((id,i)=>!id?null:queda[i]?{...s.platos[i],...(!s.platos[i].con&&con[i]?{con:{id:con[i]}}:{})}:{id,...(con[i]?{con:{id:con[i]}}:{})});}
 $('gen').onclick=async()=>{if(!await confirma())return;const s=semana();rellena(s,s.platos.map(p=>!!p&&!!R(p.id)&&(p.fijo||partes(p).some(x=>x.hecho))));ponSemana(s);};
 $('quien').onclick=()=>{const s=semana(),o=(i,q)=>{const p=s.platos[i],h=partes(p).some(x=>x.hecho);return`<select data-gente="${i}" aria-label="${q} del ${DIAS[i%5].toLowerCase()}"${h?' disabled':''}>${[[2,'2 personas'],[1,'1 persona'],[0,'Nadie']].map(([v,t])=>`<option value="${v}"${s.gente[i]===v?' selected':''}>${t}</option>`).join('')}</select>`;};
-  $('seml').innerHTML=DIAS.map((d,i)=>`<h3>${d}</h3><div class="dos"><div><span class="soft">Comida</span>${o(i,'Comida')}<label class="ck"><input type="checkbox" data-tupper="${i}"${s.tupper[i]?' checked':''}>De tupper</label></div><div><span class="soft">Cena</span>${o(i+5,'Cena')}</div></div>`).join('');$('sem').returnValue='';$('sem').showModal();};
+  $('seml').innerHTML=DIAS.map((d,i)=>`<div class="row sp dia"><h3>${d}</h3><label class="ck"><input type="checkbox" data-sinpez="${i}"${s.sinPescado[i]?' checked':''}>Sin pescado</label></div><div class="dos"><div><span class="soft">Comida</span>${o(i,'Comida')}<label class="ck"><input type="checkbox" data-tupper="${i}"${s.tupper[i]?' checked':''}>De tupper</label></div><div><span class="soft">Cena</span>${o(i+5,'Cena')}</div></div>`).join('');$('sem').returnValue='';$('sem').showModal();};
 $('sem').onclose=()=>{if($('sem').returnValue!=='si')return;const s=semana(),hay=s.platos.some(Boolean);$('seml').querySelectorAll('select:not(:disabled)').forEach(e=>{const i=+e.dataset.gente;s.gente[i]=+e.value;if(!s.gente[i])s.platos[i]=null;});
   $('seml').querySelectorAll('[data-tupper]').forEach(e=>s.tupper[+e.dataset.tupper]=e.checked);
+  $('seml').querySelectorAll('[data-sinpez]').forEach(e=>s.sinPescado[+e.dataset.sinpez]=e.checked);
   // Si alguien vuelve a comer en casa, solo se elige plato para ese hueco.
   if(hay&&s.platos.some((p,i)=>!p&&s.gente[i]))rellena(s,s.platos.map(p=>!!p&&!!R(p.id)));ponSemana(s);toast('Semana guardada.');};
 const ponAjustes=s=>{D.ajustes={tiempo:s.tiempo,domingo:s.domingo};guarda('ajustes/general',D.ajustes).catch(()=>{});};

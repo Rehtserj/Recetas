@@ -53,7 +53,7 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:#1d3fae;flex:non
 .list{margin-top:14px;border-top:1.5px solid var(--line)}.list>div{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1.5px solid var(--line)}
 .step{display:flex;align-items:center;gap:6px}.step button{width:44px;padding:0;font-size:20px}.step b{min-width:28px;text-align:center;font-size:20px}
 dialog{color:var(--ink);background:var(--bg);border:0;border-radius:14px;padding:22px;width:min(640px,calc(100vw - 24px));max-height:88vh;overflow:auto}
-#seml h3{margin-top:14px}#seml .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}#seml select{width:100%;min-width:0}
+#seml .dia{margin-top:14px}#seml .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}#seml select{width:100%;min-width:0}
 dialog::backdrop{background:#0a1030b8}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
 .f{display:block;margin-top:12px;font-weight:600}.f>:is(input,textarea,select){margin-top:4px;font-weight:400}
@@ -115,7 +115,7 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
 <footer id="pie" hidden style="margin-top:44px;border-top:1.5px solid var(--line);padding-top:14px"><p id="sync" class="soft" role="status">Conectando…</p><div class="row" style="margin-top:8px"><button id="invita">Invitar a otro móvil</button><button id="sal">Desconectar este móvil</button></div></footer>
 </main>
 <dialog id="ver"></dialog>
-<dialog id="sem" aria-labelledby="semt"><form method="dialog"><h2 id="semt">Editar la semana</h2><p class="soft" style="margin:6px 0 12px">Indica cuántos coméis y qué días lleváis tupper. Vale solo para esta semana. Donde pongas "Nadie" no saldrá ningún plato.</p><div id="seml"></div>
+<dialog id="sem" aria-labelledby="semt"><form method="dialog"><h2 id="semt">Editar la semana</h2><p class="soft" style="margin:6px 0 12px">Indica cuántos coméis, qué días lleváis tupper y qué días no queréis pescado. Vale solo para esta semana. Donde pongas "Nadie" no saldrá ningún plato.</p><div id="seml"></div>
  <div class="row" style="margin-top:14px"><button class="pri" value="si">Guardar</button><button value="">Cancelar</button></div></form></dialog>
 <dialog id="mem" aria-labelledby="memt"><form method="dialog"><h2 id="memt"></h2><p class="soft" style="margin:6px 0 10px">Desmarca lo que no llegasteis a hacer. Solo guardo en la memoria lo marcado, para no repetirlo pronto.</p><div id="meml"></div>
  <div class="row" style="margin-top:14px"><button class="pri" value="si">Guardar y hacer el menú</button><button value="no">No guardar nada</button></div></form></dialog>

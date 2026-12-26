@@ -14,7 +14,7 @@ const Motor = (() => {
     for(let i=0;i<5;i++){ if(m[i]){ms.push(m[i]._m);if(m[i].grupos[0] in n)n[m[i].grupos[0]]++;} if(con[i]) ms.push(con[i]._m); const x=masCon(m,con,i); if(x&8) peces++; if(m[i]&&!(x&15)) c+=300; }
     c+=faltan(ms)*300; if(peces>1) c+=(peces-1)*250; for(const g in n) if(n[g]>2) c+=(n[g]-2)*30; return c; }
 
-  // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper}. Huecos 0-4 comidas, 5-9 cenas.
+  // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper, sinPescado:[5] días sin pescado en la comida ni en la cena}. Huecos 0-4 comidas, 5-9 cenas.
   const comen = (ctx,i) => ctx.gente?.[i]??2;
   // Para uno solo cuenta si hay un envase de 1, para no descongelar de más.
   const congelado = (r,i,ctx) => !!r && (comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2) && !delDomingo(r,i,ctx);
@@ -22,11 +22,13 @@ const Motor = (() => {
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
 
   const sinTupper = (r,i,ctx) => i<5&&!!ctx.tupper?.[i]&&r.tupper===false;
+  const pezNo = (r,i,ctx) => !!ctx.sinPescado?.[i%5]&&r.grupos.includes('pescado');
 
   function coste(m,ctx){ let c=0;
     for(let i=0;i<10;i++){ const r=m[i]; if(!r){if(comen(ctx,i)) c+=1000;continue;}
       if(pegaTiempo(r,i,ctx)) c+=100;
       if(sinTupper(r,i,ctx)) c+=180;
+      if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
       if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
       const w=ctx.recientes&&ctx.recientes[r.id]; c+=costeMemoria(w);
@@ -57,6 +59,7 @@ const Motor = (() => {
     const n=con.filter((x,k)=>x&&k!==i&&x.id===r.id).length; if(n) c+=n*(r.congelado>=2&&r.congelado<2*(n+1)?120:45);
     if(pegaTiempo(r,i,ctx)) c+=100;
     if(sinTupper(r,i,ctx)) c+=180;
+      if(pezNo(r,i,ctx)) c+=500;
     if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
     if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
@@ -121,6 +124,7 @@ const Motor = (() => {
       if(ids.indexOf(r.id)<i) out.push(`${r.nombre} sale dos veces.`);
       const t=pareja(r,i), a=id.get(cons[i]);
       for(const x of [r,a]) if(x&&sinTupper(x,i,ctx)) out.push(`${d}: ${x.nombre} no vale para tupper.`);
+      for(const x of [r,a]) if(x&&pezNo(x,i,ctx)) out.push(`${d}, ${q}: ${x.nombre} lleva pescado y ese día no queréis.`);
       for(const x of [r,a]) if(x&&!deTemporada(x,ctx)) out.push(`${d}, ${q}: ${x.nombre} es de ${x.temporada}.`);
       if(t&&!a&&cons[i]!==false) out.push(`${d}, ${q}: ${r.nombre} necesita un ${t} y no hay ninguno que encaje.`);
       if(a){ if(pegaTiempo(a,i,ctx)) out.push(`${d}, ${q}: ${a.nombre} tarda mucho y ese día tienes poco tiempo.`);
