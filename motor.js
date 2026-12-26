@@ -10,9 +10,10 @@ const Motor = (() => {
   // hidratos, verduras y pescado; el pescado, un solo día; los días que sobran repiten cualquiera de los otros tres.
   function faltan(ms,c=1){ if(c>8) return 0; let b=1+faltan(ms,c*2); for(let i=0;b&&i<ms.length;i++) if(ms[i]&c){ const x=ms[i]; ms[i]=0; b=Math.min(b,faltan(ms,c*2)); ms[i]=x; } return b; }
   const masCon=(m,con,i)=>(m[i]?m[i]._m:0)|(con[i]?con[i]._m:0);
-  function costeReparto(m,con){ const ms=[]; let peces=0,c=0; const n={legumbres:0,hidratos:0,verduras:0};
+  function costeReparto(m,con){ const ms=[], hoy=[]; if(m[4]) for(let i=0;i<4;i++) for(const r of [m[i],con[i]]) if(r) hoy.push(r._m); // los cuatro tipos, de lunes a jueves; el viernes, la comida que repite
+    let peces=0,c=0; const n={legumbres:0,hidratos:0,verduras:0};
     for(let i=0;i<5;i++){ if(m[i]){ms.push(m[i]._m);if(m[i].grupos[0] in n)n[m[i].grupos[0]]++;} if(con[i]) ms.push(con[i]._m); const x=masCon(m,con,i); if(x&8) peces++; if(m[i]&&!(x&15)) c+=300; }
-    c+=faltan(ms)*300; if(peces>1) c+=(peces-1)*250; for(const g in n) if(n[g]>2) c+=(n[g]-2)*30; return c; }
+    c+=faltan(ms)*300; if(hoy.length) c+=faltan(hoy)*120; if(peces>1) c+=(peces-1)*250; for(const g in n) if(n[g]>2) c+=(n[g]-2)*30; return c; }
 
   // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper, sinPescado:[5] días sin pescado en la comida ni en la cena}. Huecos 0-4 comidas, 5-9 cenas.
   const comen = (ctx,i) => ctx.gente?.[i]??2;
