@@ -1,0 +1,91 @@
+// Reglas del menú. Sin interfaz: se puede probar por separado.
+const Motor = (() => {
+  const GRUPOS = {legumbres:'Legumbres',hidratos:'Hidratos',verduras:'Verduras',pescado:'Pescado',carne:'Carne',huevos:'Huevos',otros:'Otros'};
+  const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
+  const LIM = {poco:20,normal:45,mucho:9999};
+  const BIT = {legumbres:1,hidratos:2,verduras:4,pescado:8,carne:16,huevos:32,otros:0};
+  const plano = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const clave = s => plano(s).split(/\s+/).map(w=>w.replace(/(?<=[^aeiou])es$|s$/,'')).join(' ');
+  const mascara = r => r ? r.grupos.reduce((m,g)=>m|(BIT[g]||0),0) : 0;
+  // Reparto de las 5 comidas: legumbres, hidratos, verduras, pescado y una repetida que no sea pescado.
+  const PERM = [];
+  (function p(a,resto){ if(!resto.length) return PERM.push(a); resto.forEach((x,i)=>p([...a,x],resto.filter((_,j)=>j!==i))); })([],[1,2,4,8,7]);
+  function fallosReparto(ms){ let b=9; for(const q of PERM){ let f=0; for(let i=0;i<5;i++) if(!(ms[i]&q[i])) f++; if(f<b){b=f; if(!b) break;} } return b; }
+
+  // ctx: {tiempo:[10], domingo, recientes:{id:semanas}}. Huecos 0-4 comidas, 5-9 cenas.
+  const congelado = (r,i,ctx) => !!r && r.congelado>=2 && !delDomingo(r,i,ctx);
+  const delDomingo = (r,i,ctx) => !!r && ctx.domingo && i<2 && r.aguanta;
+  const minutos = r => r.minutos || 40;
+  function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && minutos(r)>LIM[ctx.tiempo[i]]; }
+
+  function coste(m,ctx){
+    let c=0; const ms=m.map(r=>r?r._m:0);
+    c+=fallosReparto(ms)*300;
+    let peces=0; for(let i=0;i<5;i++) if(ms[i]&8) peces++;
+    if(peces>1) c+=(peces-1)*250;
+    for(let i=0;i<10;i++){ const r=m[i]; if(!r){c+=1000;continue;}
+      if(pegaTiempo(r,i,ctx)) c+=60+Math.min(60,minutos(r)-LIM[ctx.tiempo[i]]);
+      if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
+      if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:ctx.tiempo[i]==='mucho'?15:5;
+      const w=ctx.recientes&&ctx.recientes[r.id]; if(w) c+=w===1?28:12;
+      for(let j=0;j<i;j++){ const s=m[j]; if(!s) continue;
+        if(s.id===r.id) c+=1300;
+        else if(s._b&&s._b===r._b) c+=i-j===5?200:(i<5)===(j<5)?40:18;
+      }
+      if(i>=5){ const l=m[i-5]; if(l){ if(l.grupos[0]===r.grupos[0]) c+=130; else if(l._m&r._m) c+=45; }
+        for(let j=5;j<i;j++) if(m[j]&&m[j].grupos[0]===r.grupos[0]) c+=j===i-1?34:22; }
+    }
+    return c;
+  }
+  const prepara = rs => rs.map(r=>({...r,_m:mascara(r),_b:clave(r.base)}));
+  function generar(recetas,ctx,fijos=[],azar=Math.random){
+    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r]));
+    const pc=R.filter(r=>r.comida), pn=R.filter(r=>r.cena), pool=i=>i<5?pc:pn;
+    const de=a=>a.length?a[azar()*a.length|0]:null, libres=[...Array(10).keys()].filter(i=>!(fijos[i]&&id.has(fijos[i])));
+    let mejor=null,mc=Infinity;
+    for(let v=0;v<5;v++){
+      const cats=PERM[azar()*PERM.length|0];
+      let m=Array.from({length:10},(_,i)=>libres.includes(i)?(i<5?de(pc.filter(r=>r._m&cats[i])):de(pn)):id.get(fijos[i])), c=coste(m,ctx);
+      if(c<mc){mc=c;mejor=m.slice();}
+      if(!libres.length) break;
+      for(let k=0,N=5000;k<N;k++){ const T=60*(1-k/N)+.5,n=m.slice(),i=de(libres);
+        if(azar()<.35){ const j=de(libres.filter(x=>(x<5)===(i<5))); [n[i],n[j]]=[n[j],n[i]]; }
+        else n[i]=azar()<.04?null:de(pool(i));
+        const d=coste(n,ctx); if(d<=c||azar()<Math.exp((c-d)/T)){m=n;c=d; if(c<mc){mc=c;mejor=m.slice();}}
+      }
+    }
+    return mejor.map(r=>r?r.id:null);
+  }
+  function alternativas(recetas,ctx,ids,i){
+    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null);
+    return R.filter(r=>(i<5?r.comida:r.cena)&&!ids.includes(r.id)).map(r=>{const n=m.slice();n[i]=r;return{id:r.id,c:coste(n,ctx)};}).sort((a,b)=>a.c-b.c).map(x=>x.id);
+  }
+  function avisos(recetas,ctx,ids){
+    const id=new Map(prepara(recetas).map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null), out=[], ms=m.map(r=>r?r._m:0);
+    const vac=m.map((r,i)=>r?null:`${DIAS[i%5].toLowerCase()} (${i<5?'comida':'cena'})`).filter(Boolean);
+    if(vac.length) out.push(`Sin plato: ${vac.join(', ')}. Faltan recetas que encajen ahí.`);
+    for(const g of ['legumbres','hidratos','verduras','pescado']) if(!ms.slice(0,5).some(x=>x&BIT[g])) out.push(`Falta un día de ${GRUPOS[g].toLowerCase()} en las comidas.`);
+    if(!vac.length&&fallosReparto(ms)&&!out.length) out.push('Las comidas no completan el reparto: legumbres, hidratos, verduras, pescado y una repetida.');
+    if(ms.slice(0,5).filter(x=>x&8).length>1) out.push('Hay más de una comida con pescado.');
+    m.forEach((r,i)=>{ if(!r) return; const d=DIAS[i%5], q=i<5?'comida':'cena';
+      if(pegaTiempo(r,i,ctx)) out.push(`${d}, ${q}: ${r.nombre} lleva ${r.minutos?r.minutos+' min':'un tiempo sin indicar'} y ese día tienes menos.`);
+      if(ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx)) out.push(`${d}: ${r.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
+      if(i>=5&&m[i-5]&&(m[i-5].grupos[0]===r.grupos[0]||(r._b&&r._b===m[i-5]._b))) out.push(`${d}: la comida y la cena se parecen.`);
+      if(ids.indexOf(r.id)<i) out.push(`${r.nombre} sale dos veces.`);
+    });
+    return out;
+  }
+  function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
+    let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
+    const min=Math.round(+r.minutos), u=String(r.url||'').trim(); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,base:String(r.base||'').trim().slice(0,60),minutos:min>0?Math.min(min,600):0,aguanta:!!r.aguanta,congelable:!!r.congelable,gluten:String(r.gluten||'').trim().slice(0,400),raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),congelado:Math.max(0,Math.round(+r.congelado)||0),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    return o; }
+  const FR={'½':.5,'¼':.25,'¾':.75}, num=v=>{ const r=Math.round(v*100)/100, e=Math.floor(r), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(r-e))<.02); return f?(e?e+' y ':'')+f:String(v>=20?Math.round(v):Math.round(v*10)/10).replace('.',','); };
+  // Solo cambia la cantidad del principio; si la línea lleva más cifras, indica el factor en vez de adivinar.
+  function escala(linea,f){ if(!f||Math.abs(f-1)<.01) return linea;
+    const m=/^(\d+(?:[.,]\d+)?)?(?:(?:\s*y\s*)?([½¼¾]))?/.exec(linea); if(!m[0]) return linea;
+    const resto=linea.slice(m[0].length);
+    if(/[\d½¼¾]/.test(resto)) return `${linea} (× ${num(f)})`;
+    return num(((m[1]?+m[1].replace(',','.'):0)+(m[2]?FR[m[2]]:0))*f)+resto; }
+  return {escala,GRUPOS,DIAS,LIM,plano,generar,alternativas,avisos,normal,congelado,delDomingo,coste,prepara};
+})();
+if(typeof module!=='undefined') module.exports=Motor;
