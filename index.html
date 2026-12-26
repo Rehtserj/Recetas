@@ -26,7 +26,9 @@ textarea{min-height:120px;resize:vertical}
 button{cursor:pointer;border-radius:8px;border:1.5px solid var(--line);background:var(--field);padding:0 16px;font-weight:600}
 button.pri{background:var(--lemon);border-color:var(--lemon);color:#141b3c}
 button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:3px solid var(--lemon);outline-offset:2px;box-shadow:0 0 0 2px #141b3c}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}:is(input,textarea):focus-visible{outline:0;border-color:var(--link)}dialog:focus,h2:focus{outline:0}
+/* En el móvil no hace falta marcar el foco de los botones. */
+@media(hover:none){:is(button,select,summary,a):focus-visible{outline:0}}
 a{color:var(--link)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
 .soft{color:var(--soft)}.err{color:var(--bad)}.max{max-width:68ch}
@@ -60,7 +62,7 @@ dialog{color:var(--ink);background:var(--bg);border:0;border-radius:14px;padding
 .bl summary::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:translateY(-70%) rotate(45deg)}.bl[open] summary::after{transform:translateY(-20%) rotate(225deg)}
 .bl summary b{display:block;font-size:17px}.bl summary span{color:var(--soft);font-size:15px}.bl[open]{border-color:var(--ink)}.bl>div{padding:0 14px 16px}
 .gr{margin-top:14px}.gt{margin:0 0 6px;font-weight:600}.pils{display:flex;flex-wrap:wrap;gap:8px}.pil{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:22px;font-weight:500;cursor:pointer}
-.pil input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}.pil:has(input:checked){background:#1d3fae;border-color:#1d3fae;color:#fff;font-weight:600}.pil:has([type=checkbox]:checked)::before{content:"✓";margin-inline-end:7px}.pil:has(input:focus-visible){outline:3px solid var(--lemon);outline-offset:2px}
+.pil input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}.pil:has(input:checked){background:#1d3fae;border-color:#1d3fae;color:#fff;font-weight:600}.pil:has([type=checkbox]:checked)::before{content:"✓";margin-inline-end:7px}.pil:has(input:focus-visible){outline:2px solid var(--link);outline-offset:2px}
 .pieform{position:sticky;bottom:-22px;background:var(--bg);margin:14px -22px -22px;padding:12px 22px;border-top:1.5px solid var(--line)}.pieform p:empty{display:none}
 dialog::backdrop{background:#0a1030b8}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
@@ -127,18 +129,18 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
 </section>
 <footer id="pie" hidden style="margin-top:44px;border-top:1.5px solid var(--line);padding-top:14px"><p id="sync" class="soft" role="status">Conectando…</p><div class="row" style="margin-top:8px"><button id="invita">Invitar a otro móvil</button><button id="sal">Desconectar este móvil</button></div></footer>
 </main>
-<dialog id="ver"></dialog>
-<dialog id="sem" aria-labelledby="semt"><form method="dialog"><h2 id="semt">Editar la semana</h2><p class="soft" style="margin:6px 0 12px">Indica cuántos coméis, qué días lleváis tupper y qué días no queréis pescado. Vale solo para esta semana. Donde pongas "Nadie" no saldrá ningún plato.</p><div id="seml"></div>
+<dialog tabindex="-1" id="ver"></dialog>
+<dialog tabindex="-1" id="sem" aria-labelledby="semt"><form method="dialog"><h2 id="semt">Editar la semana</h2><p class="soft" style="margin:6px 0 12px">Indica cuántos coméis, qué días lleváis tupper y qué días no queréis pescado. Vale solo para esta semana. Donde pongas "Nadie" no saldrá ningún plato.</p><div id="seml"></div>
  <div class="row" style="margin-top:14px"><button class="pri" value="si">Guardar</button><button value="">Cancelar</button></div></form></dialog>
-<dialog id="co" aria-labelledby="cot"><form id="cof" novalidate><h2 id="cot"></h2><div class="row" id="cosaca" style="margin:12px 0"></div>
+<dialog tabindex="-1" id="co" aria-labelledby="cot"><form id="cof" novalidate><h2 id="cot"></h2><div class="row" id="cosaca" style="margin:12px 0"></div>
  <label class="f">Qué es<input id="co-nombre" maxlength="80" autocomplete="off"></label><div id="coya" class="lista" hidden></div>
  <label class="f">Paquetes<input id="co-paq" inputmode="text" placeholder="3+2" autocomplete="off"></label><p class="soft">Lo que lleva cada paquete, separado por +. "3+2" es uno de 3 y otro de 2.</p>
  <label class="f">Se cuenta en<select id="co-unidad"><option value="">Unidades o raciones</option><option value="g">Gramos</option></select></label>
  <label class="f">Grupo<select id="co-tipo"><option value="carne">Carne</option><option value="pescado">Pescado</option><option value="otros">Otros</option></select></label>
  <p id="coerr" role="alert"></p><div class="row" style="margin-top:14px"><button class="pri">Guardar</button><button type="button" id="cocan">Cancelar</button><button type="button" id="coborra">Quitar de la lista</button></div></form></dialog>
-<dialog id="mem" aria-labelledby="memt"><form method="dialog"><h2 id="memt"></h2><p class="soft" id="memn" style="margin:6px 0 10px"></p><div id="meml"></div>
+<dialog tabindex="-1" id="mem" aria-labelledby="memt"><form method="dialog"><h2 id="memt"></h2><p class="soft" id="memn" style="margin:6px 0 10px"></p><div id="meml"></div>
  <div class="row" style="margin-top:14px"><button class="pri" value="si" id="memsi">Guardar</button><button value="no">No guardar nada</button></div></form></dialog>
-<dialog id="ed"><form id="ef" novalidate><h2 id="etit" tabindex="-1" autofocus style="outline:0;box-shadow:none">Receta</h2>
+<dialog tabindex="-1" id="ed"><form id="ef" novalidate><h2 id="etit">Receta</h2>
  <label class="f">Nombre<input id="e-nombre" maxlength="120"></label>
  <p class="soft" style="margin:12px 0 8px">Toca un apartado para cambiarlo.</p>
  <details class="bl" name="receta" id="b-que"><summary><b>Qué lleva</b><span id="r-b-que"></span></summary><div><label class="f">Categoría<select id="e-cat"></select></label><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><div class="gr"><p class="gt">También lleva</p><div class="pils" id="e-grupos"></div></div></div></details>
