@@ -55,7 +55,12 @@ const Motor = (() => {
   const raiz = id => String(id||'').split('~')[0];
   function variante(r,x){ if(!r||!CON[x]) return undefined; const [n,g]=CON[x]; return {...r,id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],grupos:[...new Set([...r.grupos,g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,envases:[],congelado:0}; }
   const variantes = rs => rs.flatMap(r=>[r,...(r.plato==='primero'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
-  const prepara = rs => rs.map(r=>({...r,_r:raiz(r.id),_m:mascara(r),_b:clave(r.base)}));
+  // Extra: la carne, el pollo, el pavo, el huevo o el pescado que acompaña a otra cosa ("pasta con carne", "judías con pollo"). Cada uno, una vez por semana.
+  const EXTRA = {carne:'carne',pollo:'pollo',pavo:'pavo',huevos:'huevo',pescado:'pescado'};
+  const extras = r => r.grupos.slice(1).filter(g=>g in EXTRA).map(g=>g==='pollo'&&/\bpavo\b/.test(plano(r.nombre))&&!/\bpollo\b/.test(plano(r.nombre))?'pavo':g);
+  function repetidos(platos){ const o={}; for(const r of platos) if(r) for(const x of r._x) (o[x]=o[x]||[]).push(r); return Object.entries(o).filter(([,l])=>l.length>1); }
+  const costeExtras = (...listas) => { let c=0,v={}; for(const l of listas) for(const r of l) if(r) for(const x of r._x){ if(v[x]) c+=170; v[x]=1; } return c; };
+  const prepara = rs => rs.map(r=>({...r,_r:raiz(r.id),_x:extras(r),_m:mascara(r),_b:clave(r.base)}));
   // Solo en las comidas: a cada primero le corresponde un segundo, y al revés. La cena es siempre un solo plato. Las cremas pueden repetirse para dos días.
   const pareja = (r,i) => i>=5?null:r&&r.plato==='segundo'?'primero':r&&r.plato==='primero'?'segundo':null;
   function costePareja(r,i,p,con,ctx){ // p: platos principales, con: acompañamientos ya puestos
@@ -74,7 +79,7 @@ const Motor = (() => {
     return c;
   }
   const opciones=(R,i,p,ctx)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&entra(r,i,ctx)&&r.id!==p[i].id):[];};
-  function total(m,con,ctx,sin){ let c=coste(m,ctx)+costeReparto(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
+  function total(m,con,ctx,sin){ let c=coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
   const vale=(r,p,i)=>!!r&&!!p&&r.id!==p.id&&pareja(p,i)===r.plato;
   // Elige a la vez platos y acompañantes. fijos y fijosCon: id que se respeta; false en fijosCon deja ese día sin acompañar.
   function generar(recetas,ctx,fijos=[],fijosCon=[],azar=Math.random){
@@ -136,6 +141,7 @@ const Motor = (() => {
         if(ctx.domingo&&i<2&&!a.aguanta&&!congelado(a,i,ctx)) out.push(`${d}: ${a.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
         const k=i<5?i+5:i-5; if(m[k]&&(a._r===m[k]._r||(a._b&&a._b===m[k]._b))&&i>=5) out.push(`${d}: la comida y la cena se parecen.`); }
     });
+    for(const [x,l] of repetidos([...m,...con])) out.push(`Hay ${l.length} platos con ${EXTRA[x]} de extra: ${l.map(r=>r.nombre).join(', ')}.`);
     return out;
   }
   // Congelador: envases es la lista de raciones de cada envase, p. ej. [2,2,1].
