@@ -1,7 +1,7 @@
 // Guarda todo en datos.json, dentro de un repositorio privado de GitHub.
 // La clave vive solo en este móvil (localStorage) y viaja únicamente a api.github.com.
 const Datos = (() => {
-  const COLS=['recetas','menus','pendientes','ajustes'], K='recetas-app';
+  const COLS=['recetas','menus','pendientes','ajustes','congelador'], K='recetas-app';
   const lee=k=>{try{return JSON.parse(localStorage.getItem(K+k));}catch{return null;}}, pon=(k,v)=>{try{v===null?localStorage.removeItem(K+k):localStorage.setItem(K+k,JSON.stringify(v));}catch{}};
   let cfg=lee('-clave'), base=lee('-base'), ops=lee('-ops')||[], oyentes=[], aviso=()=>{}, tarea=null, reloj=null;
   const b64=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(o);};
