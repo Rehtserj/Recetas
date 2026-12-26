@@ -232,6 +232,14 @@ $('luego').onclick=()=>{const u=$('aurl').value.trim();if(!/^https?:\/\/\S+$/.te
 
 // Eventos
 $('nav').onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;pinta();}};
+// Deslizar hacia los lados pasa a la pestaña de al lado. No cuenta si empieza en el borde (ahí el móvil vuelve atrás), en un campo de texto o en algo que ya se desliza.
+{const orden=[...$('nav').children].map(b=>b.dataset.t);let ini=null;
+const sueDesliza=e=>{for(;e&&e!==document.body;e=e.parentElement)if(e.scrollWidth>e.clientWidth+4&&/auto|scroll/.test(getComputedStyle(e).overflowX))return true;return false;};
+document.addEventListener('touchstart',e=>{const t=e.touches[0];ini=e.touches.length===1&&listo&&!$('nav').hidden&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea')&&t.clientX>24&&t.clientX<innerWidth-24&&!sueDesliza(e.target)?{x:t.clientX,y:t.clientY,t:Date.now()}:null;},{passive:true});
+document.addEventListener('touchcancel',()=>ini=null);
+document.addEventListener('touchend',e=>{if(!ini)return;const a=ini,t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;ini=null;if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||Date.now()-a.t>700)return;
+  const s=orden[orden.indexOf(tab)+(dx<0?1:-1)];if(!s)return;tab=s;pinta();scrollTo(0,0);$('nav').querySelector(`[data-t=${s}]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)$('s-'+s).animate([{transform:`translateX(${dx<0?28:-28}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'});},{passive:true});}
 $('prev').onclick=()=>{lunes=mas(lunes,-7);pinta();};$('next').onclick=()=>{lunes=mas(lunes,7);pinta();};
 // Rellena los huecos de la semana dejando como están los que diga queda.
 function rellena(s,queda){const {ids,cons:con}=Motor.generar(usables(s),contexto(s),s.platos.map((p,i)=>queda[i]?p.id:null),s.platos.map((p,i)=>queda[i]&&p.con?p.con.id||false:undefined));
