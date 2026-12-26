@@ -67,8 +67,9 @@ function pintaMenu(){const s=semana(),fin=mas(lunes,4),f=(d,o)=>d.toLocaleDateSt
   $('board').innerHTML=DIAS.map((d,i)=>`<div class="day"><div class="dh"><b>${d}</b><span class="soft">${f(mas(lunes,i),{day:'numeric',month:'short'})}</span></div>${hueco(i,s)}${hueco(i+5,s)}</div>`).join('');
   const hay=s.platos.some(Boolean);$('gen').textContent=hay?'Rehacer el menú':'Hacer el menú';$('gen').disabled=!D.recetas.size;
   $('avisos').hidden=!hay;$('compra').hidden=!hay;if(!hay)return;
-  const a=Motor.avisos(usables(s),contexto(s),idsDe(s),consDe(s)), dom=s.domingo?[...new Set([0,1].flatMap(i=>partes(s.platos[i]).map(p=>R(p.id))))].filter(r=>r&&r.aguanta):[];
-  $('avisos').innerHTML=(a.length?`<h3>Para revisar</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<b>El menú cumple todas tus reglas.</b>')+`<p style="margin-top:8px"><b>Reparto de las comidas:</b> ${Motor.reparto(recetas(),idsDe(s),consDe(s)).map(([g,d])=>`${GRUPOS[g].toLowerCase()} (${d.map(i=>DIAS[i].toLowerCase()).join(', ')})`).join('; ')}.</p>`+(dom.length?`<p style="margin-top:8px"><b>El domingo cocinas:</b> ${dom.map(r=>esc(r.nombre)).join(', ')}.</p>`:'');
+  const a=Motor.avisos(usables(s),contexto(s),idsDe(s),consDe(s));
+  // Solo sale si algo no encaja con las reglas.
+  $('avisos').hidden=!a.length;$('avisos').innerHTML=`<h3>Para revisar</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
   const c=contexto(s),lista=s.platos.flatMap((q,i)=>partes(q).map(p=>({p,i,r:R(p.id)}))).filter(x=>x.r&&!x.p.hecho&&(para(s,x.i,x.p)>2||!Motor.congelado(x.r,x.i,c))),con=lista.filter(x=>x.r.ingredientes.length),sin=lista.filter(x=>!x.r.ingredientes.length);
   $('compra').innerHTML=`<details><summary style="min-height:44px;cursor:pointer"><b>Ingredientes de la semana</b></summary>${con.map(x=>`<h3 style="margin-top:12px">${esc(x.r.nombre)}${x.r.raciones?`, para ${para(s,x.i,x.p)}`:''}</h3><ul class="ing">${x.r.ingredientes.map(g=>`<li>${esc(Motor.escala(g,x.r.raciones?para(s,x.i,x.p)/x.r.raciones:1))}</li>`).join('')}</ul>`).join('')}${sin.length?`<p class="soft" style="margin-top:12px">Sin ingredientes apuntados: ${sin.map(x=>esc(x.r.nombre)).join(', ')}.</p>`:''}<button id="copia" style="margin-top:12px">Copiar la lista</button></details>`;
   $('copia').onclick=()=>{const t=con.map(x=>x.r.nombre+(x.r.raciones?', para '+para(s,x.i,x.p):'')+'\n'+x.r.ingredientes.map(g=>'- '+Motor.escala(g,x.r.raciones?para(s,x.i,x.p)/x.r.raciones:1)).join('\n')).concat(sin.length?['Sin ingredientes apuntados: '+sin.map(x=>x.r.nombre).join(', ')]:[]).join('\n\n');navigator.clipboard.writeText(t).then(()=>toast('Lista copiada.'),()=>toast('No se ha podido copiar.'));};
@@ -227,13 +228,18 @@ $('busca').oninput=()=>pintaRecetas();
 $('tipos').onclick=e=>{const t=e.target.closest('[data-tipo]');if(t){ver1=t.dataset.tipo;pintaRecetas();$('tipos').querySelector(`[data-tipo=${ver1}]`).focus();}};
 $('indice').onclick=e=>{const t=e.target.closest('[data-ir]');if(t)$('cat-'+t.dataset.ir).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});};
 $('nueva').onclick=()=>edita(null);
-$('co-nombre').oninput=()=>{const b=plano($('co-nombre').value),l=cosa||!b?[]:[...D.congelador].filter(([,c])=>plano(c.nombre).includes(b)).slice(0,6);$('coya').hidden=!l.length;$('coya').innerHTML=l.map(([id,c])=>`<button type="button" data-ya="${esc(id)}">${esc(c.nombre)} (${paqTexto(c).toLowerCase()})</button>`).join('')+(l.length?'<button type="button" data-ya="">Otro: añadirlo como nuevo</button>':'');};
-$('coya').onclick=e=>{const b=e.target.closest('[data-ya]');if(!b)return;$('coya').hidden=true;if(b.dataset.ya)editaCosa(b.dataset.ya);else $('co-paq').focus();};
+// Al añadir, la lista enseña solo los nombres; lo que se escriba en Paquetes se suma a lo que ya haya.
+const cosaDe=n=>[...D.congelador].find(([,c])=>plano(c.nombre)===plano(n));
+function pintaYa(){const t=$('co-nombre').value.trim(),b=plano(t),l=cosa?[]:[...D.congelador].map(([id,c])=>[id,c.nombre]).filter(([,n])=>!b||plano(n).includes(b)).sort((x,y)=>x[1].localeCompare(y[1],'es'));
+  $('coya').hidden=!!cosa;$('coya').innerHTML=l.map(([id,n])=>`<button type="button" data-ya="${esc(id)}">${esc(n)}</button>`).join('')+`<button type="button" data-ya="">${t?`Otro: añadir «${esc(t)}» como nuevo`:'Otro: escribir uno nuevo'}</button>`;}
+$('co-nombre').oninput=pintaYa;$('co-nombre').onfocus=()=>{if(!cosa&&!cosaDe($('co-nombre').value))pintaYa();};
+$('coya').onclick=e=>{const b=e.target.closest('[data-ya]');if(!b)return;const c=D.congelador.get(b.dataset.ya);$('coya').hidden=true;if(c){$('co-nombre').value=c.nombre;$('co-tipo').value=c.tipo;$('co-unidad').value=c.unidad||'';}(c||$('co-nombre').value.trim()?$('co-paq'):$('co-nombre')).focus();if(!c&&!$('co-nombre').value.trim())$('coya').hidden=true;};
 $('cosanueva').onclick=()=>editaCosa();
 $('cosas').onclick=e=>{const b=e.target.closest('[data-cosa]');if(b)editaCosa(b.dataset.cosa);};
 $('cosaca').onclick=e=>{const b=e.target.closest('[data-saca]');if(!b)return;const c=D.congelador.get(cosa);if(!c)return;const x={...c,paq:Motor.quita(c.paq,[+b.dataset.saca])};$('co').close();ponCosa(cosa,x);toast(`${c.nombre}: has sacado ${b.dataset.saca}${c.unidad==='g'?' g':''}. ${x.paq.length?'Queda '+paqTexto(x):'No queda más'}.`);};
 $('cof').onsubmit=e=>{e.preventDefault();const nombre=$('co-nombre').value.trim(),t=$('co-paq').value.trim(),paq=t?t.split(/\s*\+\s*|\s+/).filter(Boolean).map(Number):[];
   if(!nombre||paq.some(n=>!(n>0&&n<=10000))){$('coerr').textContent=nombre?'Escribe solo números, separados por +. Por ejemplo, 3+2.':'Escribe qué es.';return;}
+  const ya=!cosa&&cosaDe(nombre);if(ya){if(!paq.length){$('coerr').textContent='Escribe los paquetes que añades.';return;}ponCosa(ya[0],{...ya[1],paq:[...(ya[1].paq||[]),...paq].sort((a,b)=>b-a),duda:false});$('co').close();toast(`${ya[1].nombre}: añadido ${paq.join(' + ')}.`);return;}
   const nuevo=!cosa;ponCosa(cosa||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{nombre,tipo:$('co-tipo').value,unidad:$('co-unidad').value,paq,duda:!paq.length&&(nuevo||!!D.congelador.get(cosa)?.duda)});$('co').close();toast('Congelador guardado.');};
 $('cocan').onclick=()=>$('co').close();
 $('coborra').onclick=()=>{ponCosa(cosa,null);$('co').close();toast('Quitado de la lista.');};
