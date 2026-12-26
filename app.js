@@ -39,8 +39,7 @@ function pintaMenu(){const s=semana(),fin=mas(lunes,4),f=(d,o)=>d.toLocaleDateSt
   const hay=s.platos.some(Boolean);$('gen').textContent=hay?'Rehacer el menú':'Hacer el menú';$('gen').disabled=!D.recetas.size;
   $('avisos').hidden=!hay;$('compra').hidden=!hay;if(!hay)return;
   const a=Motor.avisos(usables(s),contexto(s),s.platos.map(p=>p?.id||null)), dom=s.domingo?[0,1].map(i=>s.platos[i]&&R(s.platos[i].id)).filter(r=>r&&r.aguanta):[];
-  const glu=[...new Set(s.platos.map(p=>p&&R(p.id)).filter(r=>r&&r.gluten))];
-  $('avisos').innerHTML=(a.length?`<h3>Para revisar</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<b>El menú cumple todas tus reglas.</b>')+(dom.length?`<p style="margin-top:8px"><b>El domingo cocinas:</b> ${dom.map(r=>esc(r.nombre)).join(' y ')}.</p>`:'')+(glu.length?`<p style="margin-top:8px"><b>Sin gluten, ten en cuenta:</b></p><ul>${glu.map(r=>`<li>${esc(r.nombre)}: ${esc(r.gluten)}</li>`).join('')}</ul>`:'');
+  $('avisos').innerHTML=(a.length?`<h3>Para revisar</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<b>El menú cumple todas tus reglas.</b>')+(dom.length?`<p style="margin-top:8px"><b>El domingo cocinas:</b> ${dom.map(r=>esc(r.nombre)).join(' y ')}.</p>`:'');
   const c=contexto(s),lista=s.platos.map((p,i)=>({p,i,r:p&&R(p.id)})).filter(x=>x.r&&!x.p.hecho&&((x.p.pers||2)>2||!Motor.congelado(x.r,x.i,c))),con=lista.filter(x=>x.r.ingredientes.length),sin=lista.filter(x=>!x.r.ingredientes.length);
   $('compra').innerHTML=`<details><summary style="min-height:44px;cursor:pointer"><b>Ingredientes de la semana</b></summary>${con.map(x=>`<h3 style="margin-top:12px">${esc(x.r.nombre)}${x.r.raciones?`, para ${x.p.pers||2}`:''}</h3><ul class="ing">${x.r.ingredientes.map(g=>`<li>${esc(Motor.escala(g,x.r.raciones?(x.p.pers||2)/x.r.raciones:1))}</li>`).join('')}</ul>`).join('')}${sin.length?`<p class="soft" style="margin-top:12px">Sin ingredientes apuntados: ${sin.map(x=>esc(x.r.nombre)).join(', ')}.</p>`:''}<button id="copia" style="margin-top:12px">Copiar la lista</button></details>`;
   $('copia').onclick=()=>{const t=con.map(x=>x.r.nombre+(x.r.raciones?', para '+(x.p.pers||2):'')+'\n'+x.r.ingredientes.map(g=>'- '+Motor.escala(g,x.r.raciones?(x.p.pers||2)/x.r.raciones:1)).join('\n')).concat(sin.length?['Sin ingredientes apuntados: '+sin.map(x=>x.r.nombre).join(', ')]:[]).join('\n\n');navigator.clipboard.writeText(t).then(()=>toast('Lista copiada.'),()=>toast('No se ha podido copiar.'));};
@@ -65,7 +64,6 @@ function ver(id,i=null,pers){const s=semana(),p=i!==null?s.platos[i]:null,r=R(id
   d.innerHTML=`<div class="row sp"><h2>${esc(r.nombre)}</h2><button data-x="cerrar">Cerrar</button></div>
   <p class="soft" style="margin-top:6px">${r.grupos.map(x=>GRUPOS[x]).join(' y ')}${r.aguanta?' · Aguanta 2 días':''}${r.congelable?' · Se puede congelar':''}</p>
   ${p?`<div class="row" style="margin-top:14px"><button data-x="cambiar">Cambiar plato</button><button data-x="fijar">${p.fijo?'Soltar':'Fijar este día'}</button>${p.hecho?'<button data-x="deshacer">Marcar como no hecho</button>':cong?'<button class="pri" data-x="hecho" data-n="-2">Hecho, del congelador</button>':`<button class="pri" data-x="hecho" data-n="${r.congelable&&pers>2?pers-2:0}">Hecho para ${pers}${r.congelable&&pers>2?`, congelo ${pers-2}`:''}</button>`}</div>`:''}
-  ${r.gluten?`<p style="margin-top:14px;padding:10px 14px;background:#ffd43b;color:#141b3c;border-radius:8px"><b>Sin gluten:</b> ${esc(r.gluten)}</p>`:''}
   <div class="g2" style="margin-top:16px"><div><label for="v-tarda"><b>Tiempo de preparación</b></label><select id="v-tarda" style="margin-top:4px">${Object.entries(TR).map(([k,v])=>`<option value="${k}"${r.tarda===k?' selected':''}>${v}</option>`).join('')}</select></div>
   <div><b>Raciones que quiero hacer</b><div class="step" style="margin-top:4px"><button data-x="menos" aria-label="Una ración menos"${pers<2?' disabled':''}>−</button><b aria-live="polite">${pers}</b><button data-x="mas" aria-label="Una ración más"${pers>19?' disabled':''}>+</button></div></div></div>
   ${r.ingredientes.length?`<h3 style="margin-top:16px">Ingredientes${r.raciones?' para '+pers:''}</h3>${r.raciones?(pers!==r.raciones?`<p class="soft">Adaptados de la receta original, que es para ${r.raciones}.</p>`:''):'<p class="soft">No sé para cuántas raciones es esta receta, así que no puedo adaptarla. Pulsa Editar e indícalo.</p>'}<ul class="ing">${r.ingredientes.map(g=>`<li>${esc(Motor.escala(g,f))}</li>`).join('')}</ul>`:'<p style="margin-top:16px">Esta receta solo tiene el nombre. Pulsa Editar para apuntar los ingredientes y los pasos.</p>'}
@@ -92,7 +90,7 @@ function devuelve(p){if(p?.hecho&&p.delta&&R(p.id))ponReceta({...R(p.id),congela
 
 // Editor
 $('e-grupos').innerHTML=Object.entries(GRUPOS).map(([k,v])=>`<label class="ck"><input type="checkbox" id="eg-${k}">${v}</label>`).join('');
-const TXT=['nombre','base','tarda','raciones','gluten','ingredientes','pasos','notas','url'],SI=['comida','cena','aguanta','congelable'];
+const TXT=['nombre','base','tarda','raciones','ingredientes','pasos','notas','url'],SI=['comida','cena','aguanta','congelable'];
 function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,ingredientes:[],pasos:[]};
   for(const k of TXT)$('e-'+k).value=Array.isArray(r[k])?r[k].join('\n'):r[k]||(k==='tarda'?'poco':'');for(const k of SI)$('e-'+k).checked=!!r[k];for(const k in GRUPOS)$('eg-'+k).checked=r.grupos.includes(k);
   $('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';$('ed').showModal();}
@@ -121,7 +119,7 @@ $('leer').onclick=async()=>{const url=$('aurl').value.trim(),txt=$('atxt').value
     else{di('Abriendo la web. Suele tardar entre medio minuto y un minuto…');r=await Datos.esperaWeb(await Datos.pideWeb(url));
       if(r.error)throw{code:r.error};}
     r=Motor.normal({...Lector.clasifica({...r,ingredientes:r.ingredientes||[],pasos:r.pasos||[]}),url});
-    borradores.push(r);vaciaForm();di(r.ingredientes.length?'Lista para revisar. Comprueba el tipo de plato y lo del gluten.':'He guardado el texto, pero no reconozco los ingredientes. Complétalos a mano.');
+    borradores.push(r);vaciaForm();di(r.ingredientes.length?'Lista para revisar. Comprueba el tipo de plato y el tiempo.':'He guardado el texto, pero no reconozco los ingredientes. Complétalos a mano.');
     if(txt&&!r.ingredientes.length)r.notas=txt.slice(0,1000);
     pinta();edita(r,borradores.length-1);
   }catch(e){di({'sin-receta':'Esa web no trae la receta en un formato que se pueda leer. Copia su texto y pégalo aquí.','no-abre':'Esa web no deja abrirla. Copia el texto de la receta y pégalo aquí.',tarda:'Está tardando demasiado. Copia el texto de la receta y pégalo aquí.',clave:'La clave ya no sirve. Vuelve a conectar este móvil.'}[e?.code]||'No hay conexión. Inténtalo otra vez.',1);}
