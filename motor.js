@@ -6,21 +6,20 @@ const Motor = (() => {
   const plano = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const clave = s => plano(s).split(/\s+/).map(w=>w.replace(/(?<=[^aeiou])es$|s$/,'')).join(' ');
   const mascara = r => r ? r.grupos.reduce((m,g)=>m|(BIT[g]||0),0) : 0;
-  // Reparto de las 5 comidas: legumbres, hidratos, verduras, pescado y una repetida que no sea pescado.
-  const PERM = [];
-  (function p(a,resto){ if(!resto.length) return PERM.push(a); resto.forEach((x,i)=>p([...a,x],resto.filter((_,j)=>j!==i))); })([],[1,2,4,8,7]);
-  function fallosReparto(ms){ let b=9; for(const q of PERM){ let f=0; for(let i=0;i<5;i++) if(!(ms[i]&q[i])) f++; if(f<b){b=f; if(!b) break;} } return b; }
+  // Reparto de las comidas: cuenta cada plato, también el que acompaña. Hace falta al menos uno de legumbres,
+  // hidratos, verduras y pescado; el pescado, un solo día; los días que sobran repiten cualquiera de los otros tres.
+  function faltan(ms,c=1){ if(c>8) return 0; let b=1+faltan(ms,c*2); for(let i=0;b&&i<ms.length;i++) if(ms[i]&c){ const x=ms[i]; ms[i]=0; b=Math.min(b,faltan(ms,c*2)); ms[i]=x; } return b; }
+  const masCon=(m,con,i)=>(m[i]?m[i]._m:0)|(con[i]?con[i]._m:0);
+  function costeReparto(m,con){ const ms=[]; let peces=0,c=0; const n={legumbres:0,hidratos:0,verduras:0};
+    for(let i=0;i<5;i++){ if(m[i]){ms.push(m[i]._m);if(m[i].grupos[0] in n)n[m[i].grupos[0]]++;} if(con[i]) ms.push(con[i]._m); const x=masCon(m,con,i); if(x&8) peces++; if(m[i]&&!(x&15)) c+=300; }
+    c+=faltan(ms)*300; if(peces>1) c+=(peces-1)*250; for(const g in n) if(n[g]>2) c+=(n[g]-2)*30; return c; }
 
   // ctx: {tiempo:[10], domingo, recientes:{id:semanas}}. Huecos 0-4 comidas, 5-9 cenas.
   const congelado = (r,i,ctx) => !!r && r.congelado>=2 && !delDomingo(r,i,ctx);
   const delDomingo = (r,i,ctx) => !!r && ctx.domingo && i<2 && r.aguanta;
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
 
-  function coste(m,ctx){
-    let c=0; const ms=m.map(r=>r?r._m:0);
-    c+=fallosReparto(ms)*300;
-    let peces=0; for(let i=0;i<5;i++) if(ms[i]&8) peces++;
-    if(peces>1) c+=(peces-1)*250;
+  function coste(m,ctx){ let c=0;
     for(let i=0;i<10;i++){ const r=m[i]; if(!r){c+=1000;continue;}
       if(pegaTiempo(r,i,ctx)) c+=100;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
@@ -36,30 +35,8 @@ const Motor = (() => {
     return c;
   }
   const prepara = rs => rs.map(r=>({...r,_m:mascara(r),_b:clave(r.base)}));
-  function generar(recetas,ctx,fijos=[],azar=Math.random){
-    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r]));
-    const pc=R.filter(r=>r.comida&&!r.finde), pn=R.filter(r=>r.cena&&!r.finde), pool=i=>i<5?pc:pn;
-    const de=a=>a.length?a[azar()*a.length|0]:null, libres=[...Array(10).keys()].filter(i=>!(fijos[i]&&id.has(fijos[i])));
-    let mejor=null,mc=Infinity;
-    for(let v=0;v<5;v++){
-      const cats=PERM[azar()*PERM.length|0];
-      let m=Array.from({length:10},(_,i)=>libres.includes(i)?(i<5?de(pc.filter(r=>r._m&cats[i])):de(pn)):id.get(fijos[i])), c=coste(m,ctx);
-      if(c<mc){mc=c;mejor=m.slice();}
-      if(!libres.length) break;
-      for(let k=0,N=5000;k<N;k++){ const T=60*(1-k/N)+.5,n=m.slice(),i=de(libres);
-        if(azar()<.35){ const j=de(libres.filter(x=>(x<5)===(i<5))); [n[i],n[j]]=[n[j],n[i]]; }
-        else n[i]=azar()<.04?null:de(pool(i));
-        const d=coste(n,ctx); if(d<=c||azar()<Math.exp((c-d)/T)){m=n;c=d; if(c<mc){mc=c;mejor=m.slice();}}
-      }
-    }
-    return mejor.map(r=>r?r.id:null);
-  }
-  function alternativas(recetas,ctx,ids,i){
-    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null);
-    return R.filter(r=>(i<5?r.comida:r.cena)&&!r.finde&&!ids.includes(r.id)).map(r=>{const n=m.slice();n[i]=r;return{id:r.id,c:coste(n,ctx)};}).sort((a,b)=>a.c-b.c).map(x=>x.id);
-  }
-  // Segundo paso: a cada primero le busca un segundo, y al revés. Las cremas pueden repetirse para dos días.
-  const pareja = r => r&&r.plato==='segundo'?'primero':r&&r.plato==='primero'?'segundo':null;
+  // Solo en las comidas: a cada primero le corresponde un segundo, y al revés. La cena es siempre un solo plato. Las cremas pueden repetirse para dos días.
+  const pareja = (r,i) => i>=5?null:r&&r.plato==='segundo'?'primero':r&&r.plato==='primero'?'segundo':null;
   function costePareja(r,i,p,con,ctx){ // p: platos principales, con: acompañamientos ya puestos
     const main=p[i], j=i<5?i+5:i-5, otros=[p[j],con[j]].filter(Boolean); let c=0;
     if(p.some(x=>x&&x.id===r.id)) c+=1300;
@@ -68,41 +45,65 @@ const Motor = (() => {
     if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
     if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
-    if(i<5&&r._m&8) c+=250;
     if((r._m&main._m)&2) c+=40;
     for(const o of otros){ if(o.id===r.id) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
     const w=ctx.recientes&&ctx.recientes[r.id]; if(w) c+=w===1?12:5;
     return c;
   }
-  const opciones=(R,i,p)=>{const t=pareja(p[i]);return t?R.filter(r=>r.plato===t&&(i<5?r.comida:r.cena)&&!r.finde&&r.id!==p[i].id):[];};
-  // fijos[i]: id que se respeta, false para dejarlo sin acompañar, undefined para elegir.
-  function acompana(recetas,ctx,ids,fijos=[],azar=Math.random){
-    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), p=ids.map(x=>id.get(x)||null);
-    const libre=i=>p[i]&&pareja(p[i])&&!(fijos[i]===false||id.has(fijos[i])); let mejor=null,mc=Infinity;
-    for(let v=0;v<12;v++){ const con=p.map((_,i)=>id.get(fijos[i])||null);
-      for(let paso=0;paso<2;paso++) for(let i=0;i<10;i++) if(libre(i)){ let b=null,bc=900; con[i]=null;
-        for(const r of opciones(R,i,p)){ const c=costePareja(r,i,p,con,ctx)+azar()*20; if(c<bc){bc=c;b=r;} } con[i]=b; }
-      let c=0; con.forEach((r,i)=>{ if(libre(i)) c+=r?costePareja(r,i,p,con.map((x,k)=>k===i?null:x),ctx):900; });
-      if(c<mc){mc=c;mejor=con;} }
-    return mejor.map((r,i)=>r?r.id:null);
+  const opciones=(R,i,p)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&(i<5?r.comida:r.cena)&&!r.finde&&r.id!==p[i].id):[];};
+  function total(m,con,ctx,sin){ let c=coste(m,ctx)+costeReparto(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
+  const vale=(r,p,i)=>!!r&&!!p&&r.id!==p.id&&pareja(p,i)===r.plato;
+  // Elige a la vez platos y acompañantes. fijos y fijosCon: id que se respeta; false en fijosCon deja ese día sin acompañar.
+  function generar(recetas,ctx,fijos=[],fijosCon=[],azar=Math.random){
+    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), nada=Array(5).fill(null);
+    const pc=R.filter(r=>r.comida&&!r.finde), pn=R.filter(r=>r.cena&&!r.finde), pool=i=>i<5?pc:pn;
+    const t={primero:pc.filter(r=>r.plato==='primero'),segundo:pc.filter(r=>r.plato==='segundo')};
+    const de=a=>a.length?a[azar()*a.length|0]:null, libres=[...Array(10).keys()].filter(i=>!(fijos[i]&&id.has(fijos[i])));
+    const sin=[0,1,2,3,4].map(i=>fijosCon[i]===false), quieto=i=>sin[i]||id.has(fijosCon[i]);
+    const elige=(p,i)=>{const q=p&&pareja(p,i);return q?de(t[q]):null;};
+    let mejor=null,mc=Infinity;
+    for(let v=0;v<5;v++){
+      let m=Array.from({length:10},(_,i)=>libres.includes(i)?de(pool(i)):id.get(fijos[i])), con=nada.map((_,i)=>sin[i]?null:id.get(fijosCon[i])||elige(m[i],i)), c=total(m,con,ctx,sin);
+      if(c<mc){mc=c;mejor=[m.slice(),con.slice()];}
+      for(let k=0,N=7000;k<N;k++){ const T=60*(1-k/N)+.5,n=m.slice(),q=con.slice();
+        if(!libres.length||azar()<.25){ const i=azar()*5|0; if(quieto(i)||!m[i]) continue; q[i]=elige(m[i],i); if(!q[i]&&!con[i]) continue; }
+        else { const i=de(libres);
+          if(azar()<.35){ const j=de(libres.filter(x=>(x<5)===(i<5))); if(i<5&&(quieto(i)||quieto(j))) continue; [n[i],n[j]]=[n[j],n[i]]; if(i<5)[q[i],q[j]]=[q[j],q[i]]; }
+          else { n[i]=azar()<.03?null:de(pool(i)); if(i<5&&!quieto(i)&&!vale(q[i],n[i],i)) q[i]=elige(n[i],i); } }
+        const d=total(n,q,ctx,sin); if(d<=c||azar()<Math.exp((c-d)/T)){m=n;con=q;c=d; if(c<mc){mc=c;mejor=[m.slice(),con.slice()];}}
+      }
+    }
+    const [m,con]=mejor; return {ids:m.map(r=>r?r.id:null),cons:Array.from({length:10},(_,i)=>con[i]?con[i].id:null)};
+  }
+  function lee(recetas,ids,cons){ const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])); return {R,m:ids.map(x=>id.get(x)||null),con:[0,1,2,3,4].map(i=>id.get(cons[i])||null),sin:[0,1,2,3,4].map(i=>cons[i]===false)}; }
+  // El mejor acompañante para el hueco i con el resto de la semana como está.
+  function mejorCon(R,m,con,ctx,sin,i){ let b=null,bc=Infinity; for(const r of opciones(R,i,m)){ const q=con.slice(); q[i]=r; const c=total(m,q,ctx,sin); if(c<bc){bc=c;b=r;} } return b; }
+  function acompana(recetas,ctx,ids,cons,i){ const x=lee(recetas,ids,cons); x.sin[i]=false; const r=mejorCon(x.R,x.m,x.con,ctx,x.sin,i); return r?r.id:null; }
+  function alternativas(recetas,ctx,ids,cons,i){
+    const {R,m,con,sin}=lee(recetas,ids,cons);
+    return R.filter(r=>(i<5?r.comida:r.cena)&&!r.finde&&!ids.includes(r.id)).map(r=>{ const n=m.slice(),q=con.slice(); n[i]=r; if(i<5&&!vale(q[i],r,i)) q[i]=pareja(r,i)?mejorCon(R,n,q,ctx,sin,i):null; return {id:r.id,c:total(n,q,ctx,sin)}; }).sort((a,b)=>a.c-b.c).map(x=>x.id);
   }
   function alternativasPareja(recetas,ctx,ids,cons,i){
-    const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), p=ids.map(x=>id.get(x)||null), con=cons.map((x,k)=>k===i?null:id.get(x)||null);
-    return opciones(R,i,p).filter(r=>r.id!==cons[i]).map(r=>({id:r.id,c:costePareja(r,i,p,con,ctx)})).sort((a,b)=>a.c-b.c).map(x=>x.id);
+    const {R,m,con,sin}=lee(recetas,ids,cons); sin[i]=false;
+    return opciones(R,i,m).filter(r=>r.id!==cons[i]).map(r=>{ const q=con.slice(); q[i]=r; return {id:r.id,c:total(m,q,ctx,sin)}; }).sort((a,b)=>a.c-b.c).map(x=>x.id);
   }
+  // Qué días cuenta cada tipo de comida, sumando los dos platos.
+  function reparto(recetas,ids,cons){ const {m,con}=lee(recetas,ids,cons), o=[]; for(const g of ['legumbres','hidratos','verduras','pescado']){ let d=[0,1,2,3,4].filter(i=>[m[i],con[i]].some(r=>r&&r.grupos[0]===g)); if(!d.length) d=[0,1,2,3,4].filter(i=>masCon(m,con,i)&BIT[g]); if(d.length) o.push([g,d]); } return o; }
   function avisos(recetas,ctx,ids,cons=[]){
-    const id=new Map(prepara(recetas).map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null), out=[], ms=m.map(r=>r?r._m:0);
+    const id=new Map(prepara(recetas).map(r=>[r.id,r])), m=ids.map(x=>id.get(x)||null), out=[];
     const vac=m.map((r,i)=>r?null:`${DIAS[i%5].toLowerCase()} (${i<5?'comida':'cena'})`).filter(Boolean);
     if(vac.length) out.push(`Sin plato: ${vac.join(', ')}. Faltan recetas que encajen ahí.`);
-    for(const g of ['legumbres','hidratos','verduras','pescado']) if(!ms.slice(0,5).some(x=>x&BIT[g])) out.push(`Falta un día de ${GRUPOS[g].toLowerCase()} en las comidas.`);
-    if(!vac.length&&fallosReparto(ms)&&!out.length) out.push('Las comidas no completan el reparto: legumbres, hidratos, verduras, pescado y una repetida.');
-    if(ms.slice(0,5).filter(x=>x&8).length>1) out.push('Hay más de una comida con pescado.');
+    const con=[0,1,2,3,4].map(i=>id.get(cons[i])||null), dias=[0,1,2,3,4].map(i=>masCon(m,con,i)), platos=[...m.slice(0,5),...con].filter(Boolean).map(r=>r._m); let falta=0;
+    for(const g of ['legumbres','hidratos','verduras','pescado']) if(!dias.some(x=>x&BIT[g])){ falta++; out.push(`Falta un día de ${GRUPOS[g].toLowerCase()} en las comidas.`); }
+    if(!falta&&faltan(platos)) out.push('Las comidas no completan el reparto: un mismo plato no puede contar por dos tipos.');
+    if(dias.filter(x=>x&8).length>1) out.push('Hay más de una comida con pescado.');
+    dias.forEach((x,i)=>{ if(m[i]&&!(x&15)) out.push(`${DIAS[i]}: la comida no lleva legumbres, hidratos, verduras ni pescado.`); });
     m.forEach((r,i)=>{ if(!r) return; const d=DIAS[i%5], q=i<5?'comida':'cena';
       if(pegaTiempo(r,i,ctx)) out.push(`${d}, ${q}: ${r.nombre} tarda mucho y ese día tienes poco tiempo.`);
       if(ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx)) out.push(`${d}: ${r.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
       if(i>=5&&m[i-5]&&(m[i-5].grupos[0]===r.grupos[0]||(r._b&&r._b===m[i-5]._b))) out.push(`${d}: la comida y la cena se parecen.`);
       if(ids.indexOf(r.id)<i) out.push(`${r.nombre} sale dos veces.`);
-      const t=pareja(r), a=id.get(cons[i]);
+      const t=pareja(r,i), a=id.get(cons[i]);
       if(t&&!a&&cons[i]!==false) out.push(`${d}, ${q}: ${r.nombre} necesita un ${t} y no hay ninguno que encaje.`);
       if(a){ if(pegaTiempo(a,i,ctx)) out.push(`${d}, ${q}: ${a.nombre} tarda mucho y ese día tienes poco tiempo.`);
         if(ctx.domingo&&i<2&&!a.aguanta&&!congelado(a,i,ctx)) out.push(`${d}: ${a.nombre} no aguanta 2 días en la nevera, no sirve para cocinarlo el domingo.`);
@@ -137,6 +138,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,coste,prepara};
+  return {escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;
