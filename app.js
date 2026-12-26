@@ -65,11 +65,15 @@ function hueco(i,s){const p=s.platos[i],r=p&&R(p.id),q=i<5?'Comida':'Cena';
   const sel=`<select data-tiempo="${i}" aria-label="Tiempo para la ${q.toLowerCase()} del ${DIAS[i%5].toLowerCase()}">${Object.entries(TN).map(([k,v])=>`<option value="${k}"${s.tiempo[i]===k?' selected':''}>${v}</option>`).join('')}</select>`;
   if(!r) return `<div class="tile no"><div class="th"><span>${q}</span>${sel}</div><button data-hueco="${i}"><strong>${p?'Receta borrada':'Elegir plato'}</strong></button></div>`;
   const ls=partes(p).map(x=>({x,r:R(x.id)})).filter(o=>o.r).sort((a,b)=>(a.r.plato==='segundo')-(b.r.plato==='segundo')), hecho=ls.every(o=>o.x.hecho);
-  return `<div class="tile${hecho?' ok':''}" style="--c:${COL[r.grupos[0]]}">${dib(r.grupos[0])}<div class="th"><span>${q}</span>${sel}</div><button data-hueco="${i}">${ls.map(o=>`<strong>${esc(o.r.nombre)}</strong>${!o.x.hecho&&Motor.delDomingo(o.r,i,s)?'<span class="tags"><span>Del domingo</span></span>':''}`).join('')}</button></div>`;}
+  const dom=ls.map(o=>!o.x.hecho&&Motor.delDomingo(o.r,i,s));
+  return `<div class="tile${hecho?' ok':''}" style="--c:${COL[r.grupos[0]]}">${dib(r.grupos[0])}<div class="th"><span>${q}</span>${sel}</div><button data-hueco="${i}">${ls.map((o,k)=>`<strong>${esc(o.r.nombre)}</strong>${dom[k]&&!(k===0&&dom[1])?`<span class="tags"><span>${dom[0]&&dom[1]?'Los dos del domingo':'Del domingo'}</span></span>`:''}`).join('')}</button></div>`;}
+// Todos los cuadros de la semana miden lo que necesita el más alto.
+function iguala(){const b=$('board');if(!b.offsetWidth)return;b.style.setProperty('--alto','92px');b.style.setProperty('--alto',Math.max(92,...[...b.querySelectorAll('.tile')].map(t=>t.offsetHeight))+'px');}
+new ResizeObserver(iguala).observe($('board'));document.fonts?.ready.then(iguala);
 function pintaMenu(){const s=semana(),fin=mas(lunes,4),f=(d,o)=>d.toLocaleDateString('es-ES',o);
   $('semana').textContent=lunes.getMonth()===fin.getMonth()?`${lunes.getDate()} al ${f(fin,{day:'numeric',month:'long'})}`:`${f(lunes,{day:'numeric',month:'short'})} al ${f(fin,{day:'numeric',month:'short'})}`;
   $('domingo').checked=s.domingo;
-  $('board').innerHTML=DIAS.map((d,i)=>`<div class="day"><div class="dh"><b>${d}</b><span class="soft">${f(mas(lunes,i),{day:'numeric',month:'short'})}</span></div>${hueco(i,s)}${hueco(i+5,s)}</div>`).join('');
+  $('board').innerHTML=DIAS.map((d,i)=>`<div class="day"><div class="dh"><b>${d}</b><span class="soft">${f(mas(lunes,i),{day:'numeric',month:'short'})}</span></div>${hueco(i,s)}${hueco(i+5,s)}</div>`).join('');iguala();
   const hay=s.platos.some(Boolean);$('gen').textContent=hay?'Rehacer el menú':'Hacer el menú';$('gen').disabled=!D.recetas.size;
   $('avisos').hidden=!hay;$('compra').hidden=!hay;if(!hay)return;
   const a=Motor.avisos(usables(s),contexto(s),idsDe(s),consDe(s));

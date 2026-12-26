@@ -38,13 +38,14 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:#1d3fae;flex:non
 .dh{padding-top:8px}.dh b{font:600 17px/1.15 Poppins,system-ui,sans-serif;display:block}
 .tile{position:relative;color:#141b3c;background:var(--c);border-radius:6px;min-height:92px;display:flex;flex-direction:column;overflow:hidden}
 .tile svg{position:absolute;right:4px;bottom:2px;width:50px;opacity:.2;pointer-events:none}
-.tile select{background:#ffffff8c;color:#141b3c;color-scheme:light;border:0;width:auto;max-width:100%;min-height:32px;padding:0 2px 0 5px;font-size:13px;border-radius:6px}
-.th{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 5px 0 10px;min-height:32px;font-size:13px;font-weight:600}
+.tile select{background:#ffffff8c;color:#141b3c;color-scheme:light;border:0;width:auto;max-width:100%;min-height:26px;padding:0 0 0 4px;font-size:12px;border-radius:6px}
+.th{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:4px 4px 0 10px;min-height:28px;font-size:13px;font-weight:600}
 .tile>button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:5px 10px 9px;position:relative;z-index:1}
 .tile>button:focus-visible{outline:3px solid #141b3c;outline-offset:-4px}
 .tile strong+strong,.tile .tags+strong{margin-top:6px}button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tile strong{display:block;font-size:16px;line-height:1.2;overflow-wrap:break-word}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tags span{background:#ffffffa6;border-radius:4px;padding:0 6px;font-size:12.5px;font-weight:600}
+#board .tile{min-height:var(--alto,92px)}
 .tile.ok strong{text-decoration:line-through}
 .tile.no{background:var(--field);color:var(--ink);border:2px dashed var(--line)}
 @media(min-width:1000px){#board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.day{grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}.tile{min-height:112px}.dh{display:flex;gap:8px;align-items:baseline}}
