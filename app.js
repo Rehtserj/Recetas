@@ -24,25 +24,31 @@ const limpia=r=>{const {id,...x}=r;return x;};
 const conEnv=(r,env)=>({...r,envases:[...env].sort((a,b)=>b-a),congelado:env.reduce((a,b)=>a+b,0)});
 const ponReceta=r=>{D.recetas.set(r.id,r);pinta();return guarda('recetas/'+r.id,limpia(r)).catch(()=>{});};
 
+// Lista para marcar qué platos se hicieron. Devuelve los marcados, [] si no se guarda nada o null si se cierra.
+async function pregunta(titulo,nota,boton,ids,marcados){const d=$('mem');$('memt').textContent=titulo;$('memn').textContent=nota;$('memsi').textContent=boton;
+  $('meml').innerHTML=ids.map(x=>`<label class="ck"><input type="checkbox" value="${esc(x)}"${marcados?' checked':''}>${esc(R(x).nombre)}</label>`).join('');
+  d.returnValue='';d.showModal();const v=await new Promise(ok=>d.onclose=()=>ok(d.returnValue));
+  return v==='si'?[...$('meml').querySelectorAll('input:checked')].map(e=>e.value):v==='no'?[]:null;}
+const unicos=l=>[...new Set(l)].filter(R);
 // Pregunta qué se hizo en cada semana ya pasada y sin confirmar. Devuelve false si se cierra sin contestar.
-async function confirma(){const hoy=clave(inicio());for(const [k,m] of [...D.menus].filter(([k,m])=>k<hoy&&!m?.memo&&m?.platos?.some(Boolean)).sort()){
-  const ids=[...new Set(m.platos.flatMap(partes).map(x=>x.id))].filter(R);if(!ids.length)continue;const d=$('mem'),l=new Date(k+'T12:00');
-  $('memt').textContent=`¿Qué hicisteis la semana del ${l.toLocaleDateString('es-ES',{day:'numeric',month:'long'})}?`;
-  $('meml').innerHTML=ids.map(x=>`<label class="ck"><input type="checkbox" value="${esc(x)}" checked>${esc(R(x).nombre)}</label>`).join('');
-  d.returnValue='';d.showModal();const v=await new Promise(ok=>d.onclose=()=>ok(d.returnValue));if(!v)return false;
-  const x={...(D.menus.get(k)||m),memo:v==='si'?[...$('meml').querySelectorAll('input:checked')].map(e=>e.value):[]};D.menus.set(k,x);guarda('menus/'+k,x).catch(()=>{});}
+async function confirma(){const hoy=clave(inicio()),este=clave(lunes);for(const [k,m] of [...D.menus].filter(([k,m])=>k<hoy&&k!==este&&!m?.memo&&m?.platos?.some(Boolean)).sort()){
+  const ids=unicos([...(m.antes||[]),...m.platos.flatMap(partes).map(x=>x.id)]);if(!ids.length)continue;
+  const v=await pregunta(`¿Qué hicisteis la semana del ${new Date(k+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'})}?`,'Desmarca lo que no llegasteis a hacer. Solo guardo en la memoria lo marcado, para no repetirlo pronto.','Guardar lo marcado',ids,true);if(!v)return false;
+  const x={...(D.menus.get(k)||m),memo:v};D.menus.set(k,x);guarda('menus/'+k,x).catch(()=>{});}
   return true;}
 function semana(k=clave(lunes)){const m=D.menus.get(k);return{platos:m?.platos?.length===10?m.platos.map((p,i)=>{if(!p)return null;const {con,...x}=p;return con&&(i<5||con.hecho)?{...x,con:{...con}}:x;}):Array(10).fill(null),
-  tiempo:m?.tiempo?.length===10?[...m.tiempo]:[...(D.ajustes.tiempo||T0)],domingo:m?.domingo??D.ajustes.domingo??true,gente:m?.gente?.length===10?[...m.gente]:Array(10).fill(2),tupper:m?.tupper?.length===5?[...m.tupper]:[...TUP],sinPescado:m?.sinPescado?.length===5?[...m.sinPescado]:[...SINP]};}
+  tiempo:m?.tiempo?.length===10?[...m.tiempo]:[...(D.ajustes.tiempo||T0)],domingo:m?.domingo??D.ajustes.domingo??true,gente:m?.gente?.length===10?[...m.gente]:Array(10).fill(2),tupper:m?.tupper?.length===5?[...m.tupper]:[...TUP],sinPescado:m?.sinPescado?.length===5?[...m.sinPescado]:[...SINP],antes:[...(m?.antes||[])]};}
 // Personas para las que se cocina un plato: lo que se haya puesto en el plato o, si no, los que comen ese día.
 const para=(s,i,p)=>p?.pers||s.gente[i]||2;
-function ponSemana(s){const k=clave(lunes),d={platos:s.platos,tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado};D.menus.set(k,d);pinta();guarda('menus/'+k,d).catch(()=>{});}
+function ponSemana(s){const k=clave(lunes),d={platos:s.platos,tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,antes:s.antes};D.menus.set(k,d);pinta();guarda('menus/'+k,d).catch(()=>{});}
 const partes=p=>p?[p,p.con].filter(x=>x&&x.id):[], idsDe=s=>s.platos.map(p=>p?.id||null), consDe=s=>s.platos.map(p=>p?.con?p.con.id||false:null);
-function contexto(s){const k0=clave(lunes),men=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.max(1,Math.round(Math.abs(new Date(k)-new Date(k0))/6048e5)),m.memo||m.platos.flatMap(partes).map(x=>x.id)]);
+function contexto(s){const k0=clave(lunes),men=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.max(1,Math.round(Math.abs(new Date(k)-new Date(k0))/6048e5)),m.memo||[...(m.antes||[]),...m.platos.flatMap(partes).map(x=>x.id)]]);
+  // antes: lo que ya se hizo de un menú de esta misma semana que luego se rehízo.
+  if(s.antes.length)men.push([1,s.antes]);
   return{tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
 // memo: ids que se hicieron de verdad esa semana, según lo que se contesta al hacer el menú siguiente. Sin memo, la semana está sin confirmar.
 // Semanas (su lunes) en las que se ha hecho una receta, de la más reciente a la más antigua.
-const veces=id=>[...D.menus].filter(([k,m])=>m?.memo?m.memo.includes(id):m?.platos?.some(p=>partes(p).some(x=>x.id===id&&x.hecho))).map(([k])=>k).sort().reverse();
+const veces=id=>[...D.menus].filter(([k,m])=>m?.memo?m.memo.includes(id):m?.antes?.includes(id)||m?.platos?.some(p=>partes(p).some(x=>x.id===id&&x.hecho))).map(([k])=>k).sort().reverse();
 function salidas(id){const v=veces(id);if(!v.length)return'Todavía no consta que la hayáis hecho';const f=new Date(v[0]+'T12:00').toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'});return`Hecha en ${v.length} ${v.length===1?'semana':'semanas'}. La última, la del ${f}`;}
 const usables=s=>recetas().map(r=>{const v=s.platos.flatMap(partes).filter(p=>p.id===r.id&&p.hecho&&p.cong).flatMap(p=>p.sale||[2]);return v.length?conEnv(r,[...r.envases,...v]):r;});
 
@@ -178,7 +184,10 @@ $('prev').onclick=()=>{lunes=mas(lunes,-7);pinta();};$('next').onclick=()=>{lune
 // Rellena los huecos de la semana dejando como están los que diga queda.
 function rellena(s,queda){const {ids,cons:con}=Motor.generar(usables(s),contexto(s),s.platos.map((p,i)=>queda[i]?p.id:null),s.platos.map((p,i)=>queda[i]&&p.con?p.con.id||false:undefined));
   s.platos=ids.map((id,i)=>!id?null:queda[i]?{...s.platos[i],...(!s.platos[i].con&&con[i]?{con:{id:con[i]}}:{})}:{id,...(con[i]?{con:{id:con[i]}}:{})});}
-$('gen').onclick=async()=>{if(!await confirma())return;const s=semana();rellena(s,s.platos.map(p=>!!p&&!!R(p.id)&&(p.fijo||partes(p).some(x=>x.hecho))));ponSemana(s);};
+$('gen').onclick=async()=>{if(!await confirma())return;const queda=s=>s.platos.map(p=>!!p&&!!R(p.id)&&(p.fijo||partes(p).some(x=>x.hecho)));
+  let s=semana(),q=queda(s);const ids=unicos(s.platos.flatMap((p,i)=>q[i]?[]:partes(p).map(x=>x.id)));
+  if(ids.length){const v=await pregunta('¿Habéis hecho ya algo de este menú?','Marca lo que hayáis hecho y lo guardo en la memoria, para no repetirlo pronto. Lo demás se descarta.','Guardar y rehacer',ids,false);if(!v)return;s=semana();q=queda(s);s.antes=unicos([...s.antes,...v]);}
+  rellena(s,q);ponSemana(s);};
 $('quien').onclick=()=>{const s=semana(),o=(i,q)=>{const p=s.platos[i],h=partes(p).some(x=>x.hecho);return`<select data-gente="${i}" aria-label="${q} del ${DIAS[i%5].toLowerCase()}"${h?' disabled':''}>${[[2,'2 personas'],[1,'1 persona'],[0,'Nadie']].map(([v,t])=>`<option value="${v}"${s.gente[i]===v?' selected':''}>${t}</option>`).join('')}</select>`;};
   $('seml').innerHTML=DIAS.map((d,i)=>`<div class="row sp dia"><h3>${d}</h3><label class="ck"><input type="checkbox" data-sinpez="${i}"${s.sinPescado[i]?' checked':''}>Sin pescado</label></div><div class="dos"><div><span class="soft">Comida</span>${o(i,'Comida')}<label class="ck"><input type="checkbox" data-tupper="${i}"${s.tupper[i]?' checked':''}>De tupper</label></div><div><span class="soft">Cena</span>${o(i+5,'Cena')}</div></div>`).join('');$('sem').returnValue='';$('sem').showModal();};
 $('sem').onclose=()=>{if($('sem').returnValue!=='si')return;const s=semana(),hay=s.platos.some(Boolean);$('seml').querySelectorAll('select:not(:disabled)').forEach(e=>{const i=+e.dataset.gente;s.gente[i]=+e.value;if(!s.gente[i])s.platos[i]=null;});
