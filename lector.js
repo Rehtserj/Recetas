@@ -1,9 +1,6 @@
 // Convierte un texto pegado (web o descripción de Instagram) en receta y propone su clasificación.
 const Lector = (() => {
-  const plano=Motor.plano, hay=(t,l)=>l.find(w=>new RegExp('(^|[^a-z])'+w+'(s|es)?([^a-z]|$)').test(t));
-  const CL={legumbres:['lenteja','garbanzo','alubia','judia blanca','judion','frijol','guisante','soja texturizada','hummus','faba','fabada','haba'],pescado:['pescado','salmon','merluza','bacalao','atun','bonito','lubina','dorada','sardina','boqueron','gamba','langostino','calamar','sepia','pulpo','mejillon','trucha','caballa','rape','almeja'],
-    hidratos:['pasta','espagueti','macarron','lasana','arroz','risotto','patata','noodle','fideo','noqui','gnocchi','quinoa','cuscus','pizza','pan','tortilla de maiz','boniato','polenta'],pollo:['pollo','pavo'],carne:['ternera','cerdo','carne','lomo','costilla','albondiga','hamburguesa','salchicha','cordero','conejo','jamon','chorizo','bacon','panceta'],
-    huevos:['huevo','tortilla','revuelto'],verduras:['calabacin','berenjena','pimiento','brocoli','coliflor','espinaca','acelga','repollo','col','menestra','judia verde','calabaza','zanahoria','puerro','alcachofa','esparrago','ensalada','champinon','seta','pepino','gazpacho','verdura','lechuga','tomate']};
+  const plano=Motor.plano, hay=Motor.hay, CL=Motor.CL;
   function clasifica(r){const n=plano(r.nombre),t=r.ingredientes.map(plano),g=[];
     for(const k in CL)if(hay(n,CL[k]))g.push(k);
     if(!g.length)for(const k in CL)if(t.some(x=>hay(x,CL[k])))g.push(k);
