@@ -79,13 +79,22 @@ const Motor = (() => {
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
     const min=Math.round(+r.minutos), u=String(r.url||'').trim(); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,base:String(r.base||'').trim().slice(0,60),minutos:min>0?Math.min(min,600):0,aguanta:!!r.aguanta,congelable:!!r.congelable,gluten:String(r.gluten||'').trim().slice(0,400),raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),congelado:Math.max(0,Math.round(+r.congelado)||0),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
-  const FR={'½':.5,'¼':.25,'¾':.75}, num=v=>{ const r=Math.round(v*100)/100, e=Math.floor(r), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(r-e))<.02); return f?(e?e+' y ':'')+f:String(v>=20?Math.round(v):Math.round(v*10)/10).replace('.',','); };
-  // Solo cambia la cantidad del principio; si la línea lleva más cifras, indica el factor en vez de adivinar.
+  const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
+  const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
+    if(f) return (e?e+' y ':'')+f; return Math.abs(v-e)<.03?String(e):String(Math.max(.1,Math.round(v*10)/10)).replace('.',','); };
+  const N='(?:\\d+(?:[.,]\\d+)?(?:\\s*/\\s*\\d+)?(?:\\s*y\\s*[½¼¾⅓⅔]|\\s*[½¼¾⅓⅔])?|[½¼¾⅓⅔])';
+  const valor=t=>{ let v=0; t=t.replace(/[½¼¾⅓⅔]/g,c=>{v+=FR[c];return '';}).replace(/\by\b/,'').trim();
+    if(t.includes('/')){ const [a,b]=t.split('/'); return v+a/b; } return v+(t?+t.replace(',','.'):0); };
+  // Adapta las cantidades de una línea. No toca los tamaños de envase entre paréntesis, como "(345 gr sin escurrir)".
   function escala(linea,f){ if(!f||Math.abs(f-1)<.01) return linea;
-    const m=/^(\d+(?:[.,]\d+)?)?(?:(?:\s*y\s*)?([½¼¾]))?/.exec(linea); if(!m[0]) return linea;
-    const resto=linea.slice(m[0].length);
-    if(/[\d½¼¾]/.test(resto)) return `${linea} (× ${num(f)})`;
-    return num(((m[1]?+m[1].replace(',','.'):0)+(m[2]?FR[m[2]]:0))*f)+resto; }
+    const por=t=>num(valor(t)*f);
+    const yaKg=new RegExp('^\\s*\\d+\\s*(?:kg|l|litros?|kilos?)\\s+y\\s+[½¼¾]','i');
+    const trozo=t=>{ if(yaKg.test(t)) return t.replace(/^(\s*)(\d+)\s*(\S+)\s+y\s+([½¼¾])/,(_,e,a,u,b)=>e+num((+a+FR[b])*f)+' '+u);
+      return t.replace(new RegExp(`^(\\s*(?:unos |unas )?)(${N})(?:(\\s*-\\s*)(${N}))?`,'i'),(_,e,a,g,b)=>e+por(a)+(b?g+por(b):'')); };
+    return linea.split(/(\([^)]*\))/).map(t=>{
+      if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
+      return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
+    }).join(''); }
   return {escala,GRUPOS,DIAS,LIM,plano,generar,alternativas,avisos,normal,congelado,delDomingo,coste,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;
