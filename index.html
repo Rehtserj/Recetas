@@ -16,6 +16,7 @@ h1{font-size:20px}h2{font-size:26px}h3{font-size:19px}
 p{margin:0}
 .band{padding-inline:max(16px,calc((100vw - 1240px)/2),4vw)}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:28px;background:var(--cob);color:#fff;padding-top:10px;background-image:radial-gradient(circle at 0 0,transparent 21px,#ffffff14 22px 25px,transparent 26px),radial-gradient(circle at 60px 60px,transparent 21px,#ffffff14 22px 25px,transparent 26px);background-size:60px 60px}
+header:has(nav[hidden]){padding-bottom:12px}
 nav{display:flex;gap:4px;margin-top:6px;overflow-x:auto}
 nav button{flex:none;background:none;color:#fff;border:0;border-radius:10px 10px 0 0;padding:0 16px;font-weight:600}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
@@ -91,8 +92,8 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
 <header class="band"><h1>Recetas y menú semanal</h1>
 <nav role="tablist" id="nav"><button data-t="menu" role="tab">Menú</button><button data-t="recetas" role="tab">Recetas</button><button data-t="congelador" role="tab">Congelador</button><button data-t="anadir" role="tab">Añadir</button></nav></header>
 <main class="band">
-<section id="conectar" hidden><h2>Conecta este móvil</h2><p class="max">Vuestras recetas se guardan en un repositorio privado de GitHub. Si ya está conectado otro móvil, abre aquí el enlace de invitación que genera.</p>
-<form id="cf"><label class="f">Repositorio de datos<input id="crepo" placeholder="usuario/recetas-datos" required pattern="[\w.\-]+/[\w.\-]+" autocapitalize="off" autocomplete="off"></label><label class="f">Clave de acceso<input id="cclave" type="password" required autocomplete="off"></label><button class="pri" style="margin-top:14px">Conectar</button><p id="cest" role="status"></p></form></section>
+<section id="conectar" hidden><h2>Conecta la app</h2><p class="max">Solo hace falta la primera vez.</p><p id="antesins" class="max" style="margin-top:8px" hidden><b>En el iPhone, instálala antes de conectar:</b> toca Compartir, luego «Añadir a pantalla de inicio», y sigue desde el icono nuevo.</p>
+<form id="cf"><label class="f">Clave o enlace de invitación<input id="cclave" type="password" required autocomplete="off"></label><details id="cotro" style="margin-top:12px"><summary class="soft">Cambiar el repositorio de datos</summary><input id="crepo" aria-label="Repositorio de datos" placeholder="usuario/recetas-datos" autocapitalize="off" autocomplete="off"></details><button class="pri" style="margin-top:14px">Conectar</button><p id="cest" role="status"></p></form></section>
 <p id="estado" class="soft">Cargando tus recetas…</p>
 <section id="s-menu" hidden>
  <div id="sacar" hidden></div>

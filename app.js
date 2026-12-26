@@ -311,7 +311,12 @@ function abre(){$('conectar').hidden=true;$('nav').hidden=false;$('pie').hidden=
   e=>{$('sync').textContent=e==='clave'?'La clave ha caducado o no sirve. Desconecta este móvil y vuelve a conectarlo.':e==='no'?'No encuentro el repositorio de datos.':e?(Datos.pendientes()?'Sin conexión. Los cambios se guardarán al volver.':'Sin conexión.'):'Guardado y compartido.';$('sync').className=e==='clave'||e==='no'?'err':'soft';if(e&&!listo)$('estado').textContent=$('sync').textContent;});}
 function pide(){$('estado').hidden=true;$('conectar').hidden=false;$('nav').hidden=true;$('pie').hidden=true;for(const t of['menu','recetas','congelador','anadir'])$('s-'+t).hidden=true;}
 async function conecta(repo,clave){$('cest').className='soft';$('cest').textContent='Conectando…';try{await Datos.conecta(repo,clave);$('cclave').value='';$('cest').textContent='';abre();return true;}catch(e){pide();$('cest').className='err';$('cest').textContent={clave:'Esa clave no sirve. Revisa que esté completa.',no:'No encuentro ese repositorio con esta clave. Revisa el nombre y que la clave tenga permiso para él.'}[e?.code]||'No hay conexión. Inténtalo otra vez.';}}
-$('cf').onsubmit=e=>{e.preventDefault();conecta($('crepo').value.trim(),$('cclave').value.trim());};
+// El repositorio se deduce de la dirección: usuario.github.io → usuario/recetas-datos.
+{const u=location.hostname.match(/^([\w-]+)\.github\.io$/);if(u)$('crepo').value=u[1]+'/recetas-datos';else $('cotro').open=true;}
+// En el iPhone, la app instalada no comparte datos con Safari: hay que conectarla desde el icono.
+const instalada=navigator.standalone||matchMedia('(display-mode:standalone)').matches;$('antesins').hidden=!('standalone'in navigator)||!navigator.maxTouchPoints||instalada;
+$('cf').onsubmit=e=>{e.preventDefault();const v=$('cclave').value.trim(),i=v.indexOf('#c='),l=i>=0?Datos.deEnlace(v.slice(i)):null;if(i>=0&&!l){$('cest').className='err';$('cest').textContent='Ese enlace está incompleto. Cópialo otra vez.';return;}
+  if(l)conecta(l.repo,l.clave);else conecta($('crepo').value.trim(),v);};
 $('invita').onclick=()=>navigator.clipboard.writeText(Datos.enlace()).then(()=>toast('Enlace copiado. Envíalo solo a tu pareja: da acceso a vuestros datos.'),()=>toast('No se ha podido copiar.'));
 $('sal').onclick=()=>{if($('sal').textContent==='Desconectar este móvil'){$('sal').textContent=Datos.pendientes()?'Hay cambios sin guardar. ¿Desconectar?':'Sí, desconectar';return;}Datos.olvida();location.reload();};
 const inv=location.hash.startsWith('#c=')?Datos.deEnlace(location.hash):null;
