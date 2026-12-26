@@ -59,12 +59,13 @@ function salidas(id){const v=veces(id);if(!v.length)return'Todavía no consta qu
 const usables=s=>Motor.variantes(recetas().map(r=>{const v=s.platos.flatMap(partes).filter(p=>p.id===r.id&&p.hecho&&p.cong).flatMap(p=>p.sale||[2]);return v.length?conEnv(r,[...r.envases,...v]):r;}));
 
 function etiquetas(r,i,s,p){if(p?.hecho)return['Hecho'];const c=contexto(s),n=para(s,i,p),t=[Motor.delDomingo(r,i,c)?'Del domingo':Motor.congelado(r,i,c)&&n<=2?'Del congelador':TR[r.tarda]];if(n!==2)t.push('Para '+n);return t;}
+// En el menú, cada plato lleva solo su nombre y si se cocina el domingo; lo demás está al tocarlo.
 function hueco(i,s){const p=s.platos[i],r=p&&R(p.id),q=i<5?'Comida':'Cena';
   if(!s.gente[i]) return `<div class="tile no"><div class="th"><span>${q}</span></div><button data-fuera><strong>Nadie en casa</strong></button></div>`;
   const sel=`<select data-tiempo="${i}" aria-label="Tiempo para la ${q.toLowerCase()} del ${DIAS[i%5].toLowerCase()}">${Object.entries(TN).map(([k,v])=>`<option value="${k}"${s.tiempo[i]===k?' selected':''}>${v}</option>`).join('')}</select>`;
   if(!r) return `<div class="tile no"><div class="th"><span>${q}</span>${sel}</div><button data-hueco="${i}"><strong>${p?'Receta borrada':'Elegir plato'}</strong></button></div>`;
   const ls=partes(p).map(x=>({x,r:R(x.id)})).filter(o=>o.r).sort((a,b)=>(a.r.plato==='segundo')-(b.r.plato==='segundo')), hecho=ls.every(o=>o.x.hecho);
-  return `<div class="tile${hecho?' ok':''}" style="--c:${COL[r.grupos[0]]}">${dib(r.grupos[0])}<div class="th"><span>${q}</span>${sel}</div><button data-hueco="${i}">${ls.map(o=>`<strong>${esc(o.r.nombre)}</strong><span class="tags">${etiquetas(o.r,i,s,o.x).map(x=>`<span>${x}</span>`).join('')}</span>`).join('')}${(p.fijo&&!hecho)||(i<5&&s.tupper[i])?`<span class="tags">${i<5&&s.tupper[i]?'<span>De tupper</span>':''}${p.fijo&&!hecho?'<span>Fijado</span>':''}</span>`:''}</button></div>`;}
+  return `<div class="tile${hecho?' ok':''}" style="--c:${COL[r.grupos[0]]}">${dib(r.grupos[0])}<div class="th"><span>${q}</span>${sel}</div><button data-hueco="${i}">${ls.map(o=>`<strong>${esc(o.r.nombre)}</strong>${!o.x.hecho&&Motor.delDomingo(o.r,i,s)?'<span class="tags"><span>Del domingo</span></span>':''}`).join('')}</button></div>`;}
 function pintaMenu(){const s=semana(),fin=mas(lunes,4),f=(d,o)=>d.toLocaleDateString('es-ES',o);
   $('semana').textContent=lunes.getMonth()===fin.getMonth()?`${lunes.getDate()} al ${f(fin,{day:'numeric',month:'long'})}`:`${f(lunes,{day:'numeric',month:'short'})} al ${f(fin,{day:'numeric',month:'short'})}`;
   $('domingo').checked=s.domingo;
