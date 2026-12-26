@@ -195,7 +195,10 @@ const Motor = (() => {
   function escala(linea,f){ if(!f||Math.abs(f-1)<.01) return linea;
     const por=t=>num(valor(t)*f);
     const yaKg=new RegExp('^\\s*\\d+\\s*(?:kg|l|litros?|kilos?)\\s+y\\s+[½¼¾]','i');
-    const trozo=t=>{ if(yaKg.test(t)) return t.replace(/^(\s*)(\d+)\s*(\S+)\s+y\s+([½¼¾])/,(_,e,a,u,b)=>e+num((+a+FR[b])*f)+' '+u);
+    // Si al adaptar queda menos de 1 kg (o 1 litro), se dice en gramos (o mililitros), de 5 en 5.
+    const menos=new RegExp(`^(\\s*(?:unos |unas )?)(${N})(?:(\\s*-\\s*)(${N}))?\\s*(kgs?|kilos?|kilogramos?|l|litros?)(?:\\s+y\\s+([½¼¾]))?(?!\\p{L})\\.?`,'iu');
+    const trozo=t=>{ const m=menos.exec(t); if(m){ const v=[m[2],m[4]].filter(Boolean).map(x=>(valor(x)+(m[6]?FR[m[6]]:0))*f); if(Math.max(...v)<.9975) return m[1]+v.map(x=>Math.max(5,Math.round(x*200)*5)).join(m[3]||'')+(/^k/i.test(m[5])?' g':' ml')+t.slice(m[0].length); }
+      if(yaKg.test(t)) return t.replace(/^(\s*)(\d+)\s*(\S+)\s+y\s+([½¼¾])/,(_,e,a,u,b)=>e+num((+a+FR[b])*f)+' '+u);
       return t.replace(new RegExp(`^(\\s*(?:unos |unas )?)(${N})(?:(\\s*-\\s*)(${N}))?`,'i'),(_,e,a,g,b)=>e+por(a)+(b?g+por(b):'')); };
     return linea.split(/(\([^)]*\))/).map(t=>{
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
