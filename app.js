@@ -154,19 +154,27 @@ function devuelve(p){const r=p?.hecho&&R(p.id);if(r&&(p.sale?.length||p.entra?.l
 
 // Editor
 $('e-cat').innerHTML=Object.entries(GRUPOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-$('e-grupos').innerHTML=Object.entries(GRUPOS).filter(([k])=>k!=='otros'&&k!=='salsas').map(([k,v])=>`<label class="ck"><input type="checkbox" id="eg-${k}">${v}</label>`).join('');
+$('e-grupos').innerHTML=Object.entries(GRUPOS).filter(([k])=>k!=='otros'&&k!=='salsas').map(([k,v])=>`<label class="pil"><input type="checkbox" id="eg-${k}">${v}</label>`).join('');
+// Cada lista de opciones se ve como botones; el select oculto guarda el valor.
+document.querySelectorAll('[data-para]').forEach(d=>{const x=$(d.dataset.para);d.innerHTML=[...x.options].map(o=>`<label class="pil"><input type="radio" name="p-${x.id}" value="${o.value}">${o.text}</label>`).join('');d.onchange=e=>{x.value=e.target.value;verCon();resumen();};});
+function pintaPils(){document.querySelectorAll('[data-para]').forEach(d=>d.querySelectorAll('input').forEach(e=>e.checked=e.value===$(d.dataset.para).value));}
+// Lo elegido en cada apartado, a la vista sin abrirlo.
+function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id,l,no)=>$('r-'+id).textContent=l.filter(Boolean).join(' · ')||no;
+  pon('b-que',[r.grupos.map(g=>GRUPOS[g]).join(' y '),r.base],'');pon('b-cuando',[CU[cuando(r)],r.comida?PL[r.plato]:'',conQue(r),TE[r.temporada],r.finde?'Solo fines de semana':''],'');
+  pon('b-guardar',[TR[r.tarda],r.tupper?'Vale para tupper':'No vale para tupper',r.aguanta?'Aguanta 2 días':'No aguanta 2 días',r.congelable?'Se puede congelar':'No se congela'],'');
+  pon('b-receta',[n(r.ingredientes.length,'ingrediente','ingredientes'),n(r.pasos.length,'paso','pasos'),r.raciones?`Para ${r.raciones}`:''],'Sin rellenar');pon('b-mas',[r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.notas?'Con notas':''],'Sin rellenar');}
 const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['finde','aguanta','congelable','tupper'];
 function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
   for(const k of TXT)$('e-'+k).value=Array.isArray(r[k])?r[k].join('\n'):r[k]||(k==='tarda'?'poco':k==='plato'?'unico':'');for(const k of SI)$('e-'+k).checked=k==='tupper'?r[k]!==false:!!r[k];$('e-cat').value=r.grupos[0]||'verduras';for(const k in GRUPOS)if($('eg-'+k))$('eg-'+k).checked=r.grupos.slice(1).includes(k);
-  $('e-cuando').value=cuando(r);$('l-plato').hidden=!r.comida;for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';$('ed').showModal();}
-function verCon(){$('l-con').hidden=$('l-plato').hidden||$('e-plato').value!=='primero';}
+  $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');$('ed').showModal();$('ed').scrollTop=0;}
+function verCon(){$('l-plato').hidden=!deCuando($('e-cuando').value).comida;$('l-con').hidden=$('l-plato').hidden||$('e-plato').value!=='primero';}
 function leeForm(){const c=$('e-cat').value,o={grupos:[c,...Object.keys(GRUPOS).filter(k=>k!==c&&$('eg-'+k)?.checked)]};for(const k of TXT)o[k]=$('e-'+k).value;for(const k of SI)o[k]=$('e-'+k).checked;Object.assign(o,deCuando($('e-cuando').value));
   o.unicoCon=Object.keys(Motor.CON).filter(x=>$('ec-'+x).checked);o.envases=editando.id?R(editando.id)?.envases||[]:[];return Motor.normal(o);}
 $('ef').onsubmit=e=>{e.preventDefault();const r=leeForm();if(!r.nombre){$('eerr').textContent='Ponle un nombre.';return;}
   if(!editando.id&&recetas().some(x=>plano(x.nombre)===plano(r.nombre))){$('eerr').textContent='Ya tienes una receta con ese nombre. Cámbialo para guardar esta aparte.';return;}
   r.id=editando.id||'r-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);if(editando.borr!==null)borradores.splice(editando.borr,1);
   ponReceta(r).then(()=>toast('Receta guardada.'));const v=editando.vuelve;$('ed').close();if(v)ver(v.id,v.i,v.pers,v.k);};
-$('e-cuando').onchange=()=>{$('l-plato').hidden=!deCuando($('e-cuando').value).comida;verCon();};$('e-plato').onchange=verCon;
+$('ef').oninput=resumen;
 $('ecan').onclick=()=>{const v=editando.vuelve;$('ed').close();if(v)ver(v.id,v.i,v.pers,v.k);};
 $('ed').addEventListener('close',()=>editando=null);
 $('edel').onclick=()=>{if($('edel').textContent==='Borrar receta'){$('edel').textContent='Sí, borrarla del todo';return;}const id=editando.id;D.recetas.delete(id);guarda('recetas/'+id,null,true).then(()=>toast('Receta borrada.')).catch(()=>{});$('ed').close();pinta();};
