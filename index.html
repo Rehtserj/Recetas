@@ -62,6 +62,16 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:600;padding:0}
 ul.ing{columns:2 220px;padding-left:20px}ol,ul{padding-left:22px}li{margin:3px 0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141b3c;color:#fff;border:1px solid #ffffff55;padding:10px 18px;border-radius:8px;max-width:calc(100vw - 32px);z-index:9}
 section>*+*{margin-top:12px}
+#tipos button,#indice button{padding:0 14px}#indice{gap:6px}#indice button{background:var(--c);border-color:var(--c);color:#141b3c;font-size:15px}#indice span{font-weight:400}
+.cat{scroll-margin-top:12px;margin-top:26px}.cat h3{position:relative;overflow:hidden;background:var(--c);color:#141b3c;padding:12px 14px;border-radius:8px;font-size:20px}.cat h3 svg{position:absolute;right:8px;top:-4px;width:56px;opacity:.28}
+.cat ul{list-style:none;margin:0;padding:0}.cat li{margin:0;border-bottom:1.5px solid var(--line)}
+.cat li button{width:100%;border:0;border-radius:0;background:none;text-align:start;padding:10px 14px;font-weight:400}.cat li b{display:block;font-size:17px;font-weight:600}.cat li span{font-size:14px}
+@media(min-width:900px){.cat ul{columns:2;column-gap:28px}.cat li{break-inside:avoid}}
+.cong{margin-top:20px;border-top:3px solid var(--cob);padding-top:12px}.env{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;margin:0}.tapers{display:inline-flex;flex-wrap:wrap;gap:4px;margin-inline-end:10px;vertical-align:middle}.tapers i{font-style:normal;font-weight:700;width:34px;height:28px;border-radius:4px 4px 9px 9px;border-top:5px solid var(--cob);background:#86cdee;color:#141b3c;display:grid;place-items:center;font-size:15px}
+a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--link);border-radius:8px;font-weight:600;text-decoration:none}
+.ficha{margin-top:20px;border-top:3px solid var(--cob);padding-top:14px}.ficha h3{font-size:22px}
+.ings{list-style:none;padding:0;margin:8px 0 0;font-size:17px}.ings li{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.ings .sub{font-weight:700;border:0;padding-top:14px}
+.pasos{list-style:none;counter-reset:p;padding:0;margin:8px 0 0;font-size:17px}.pasos li{counter-increment:p;position:relative;padding:4px 0 14px 46px;margin:0}.pasos li::before{content:counter(p);position:absolute;left:0;top:2px;width:32px;height:32px;border-radius:50%;background:var(--lemon);color:#141b3c;font-weight:700;display:grid;place-items:center}.pasos .sub{counter-increment:none;padding-left:0;font-weight:700}.pasos .sub::before{display:none}
 </style></head><body>
 <header class="band"><h1>Recetas y menú semanal</h1>
 <nav role="tablist" id="nav"><button data-t="menu" role="tab">Menú</button><button data-t="recetas" role="tab">Recetas</button><button data-t="congelador" role="tab">Congelador</button><button data-t="anadir" role="tab">Añadir</button></nav></header>
@@ -80,13 +90,15 @@ section>*+*{margin-top:12px}
 </section>
 <section id="s-recetas" hidden>
  <div class="row sp"><h2 id="nrec">Recetas</h2><button id="nueva">Escribir una receta</button></div>
- <div class="g2"><input id="busca" type="search" placeholder="Buscar por nombre o ingrediente" aria-label="Buscar receta"><select id="filtro" aria-label="Filtrar por tipo"></select></div>
- <div id="recs" class="cards"></div>
+ <input id="busca" type="search" placeholder="Buscar por nombre o ingrediente" aria-label="Buscar receta">
+ <div id="tipos" class="row" role="group" aria-label="Qué recetas ver"></div>
+ <div id="indice" class="row" role="group" aria-label="Ir a una categoría"></div>
+ <div id="recs"></div>
 </section>
 <section id="s-congelador" hidden>
- <h2>Qué tienes congelado</h2><p class="soft max">Cuenta por raciones. El menú los usa los días con poco tiempo cuando hay al menos 2 y las resta al marcar el plato como hecho.</p>
- <div class="row"><select id="congsel" aria-label="Plato que has congelado" style="flex:1 1 220px"></select><button id="congadd" class="pri">Añadir 2 raciones</button></div>
- <div id="cong" class="list"></div>
+ <h2>Qué tienes congelado</h2><p class="soft max">Apunta cada envase con las raciones que lleva. El menú usa los congelados los días con poco tiempo y, al marcar el plato como hecho, resta los envases que sacas.</p>
+ <div class="row"><select id="congsel" aria-label="Plato que has congelado" style="flex:2 1 220px"></select><select id="congn" aria-label="Raciones del envase" style="flex:1 1 170px"><option value="1">Envase de 1 ración</option><option value="2" selected>Envase de 2 raciones</option><option value="3">Envase de 3 raciones</option><option value="4">Envase de 4 raciones</option><option value="6">Envase de 6 raciones</option></select><button id="congadd" class="pri">Añadir envase</button></div>
+ <div id="cong"></div>
 </section>
 <section id="s-anadir" hidden>
  <h2>Añadir recetas</h2>
@@ -103,14 +115,15 @@ section>*+*{margin-top:12px}
 <dialog id="ver"></dialog>
 <dialog id="ed"><form id="ef"><h2 id="etit">Receta</h2>
  <label class="f">Nombre<input id="e-nombre" required maxlength="120"></label>
- <fieldset><legend>Tipo de plato (marca todos los que cumpla)</legend><div class="chips" id="e-grupos"></div></fieldset>
- <div class="g2"><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><label class="f">Cuándo la tomamos<select id="e-cuando"><option value="comida">Solo comida</option><option value="cena">Solo cena</option><option value="ambas">Comida y cena</option><option value="no">No entra en el menú</option></select></label><label class="f">Cómo se sirve<select id="e-plato"><option value="unico">Plato único</option><option value="primero">Primer plato</option><option value="segundo">Segundo plato</option></select></label><label class="f">Tiempo de preparación<select id="e-tarda"><option value="poco">Se tarda poco</option><option value="mucho">Se tarda mucho</option></select></label><label class="f">Raciones de la receta<input id="e-raciones" type="number" min="0" max="20" inputmode="numeric"></label></div>
+ <div class="g2"><label class="f">Categoría<select id="e-cat"></select></label><label class="f">Ingrediente principal<input id="e-base" placeholder="pollo, garbanzos, calabacín…"></label><label class="f">Cuándo la tomamos<select id="e-cuando"><option value="comida">Solo comida</option><option value="cena">Solo cena</option><option value="ambas">Comida y cena</option><option value="no">No entra en el menú</option></select></label><label class="f">Cómo se sirve<select id="e-plato"><option value="unico">Plato único</option><option value="primero">Primer plato</option><option value="segundo">Segundo plato</option></select></label><label class="f">Tiempo de preparación<select id="e-tarda"><option value="poco">Se tarda poco</option><option value="mucho">Se tarda mucho</option></select></label><label class="f">Para cuántas personas es<input id="e-raciones" type="number" min="0" max="20" inputmode="numeric"></label></div>
+ <fieldset><legend>También lleva</legend><div class="chips" id="e-grupos"></div></fieldset>
  <label class="ck"><input type="checkbox" id="e-finde">Solo fines de semana (nunca sale entre semana)</label>
  <label class="ck"><input type="checkbox" id="e-aguanta">Aguanta 2 días en la nevera</label>
  <label class="ck"><input type="checkbox" id="e-congelable">Se puede congelar</label>
+ <label class="f">Enlace a la web o al vídeo (si lo tiene)<input id="e-url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://…"></label>
  <label class="f">Ingredientes (uno por línea)<textarea id="e-ingredientes"></textarea></label>
  <label class="f">Pasos (uno por línea)<textarea id="e-pasos"></textarea></label>
- <label class="f">Notas<input id="e-notas"></label><label class="f">Enlace<input id="e-url" type="url"></label>
+ <label class="f">Notas<input id="e-notas"></label>
  <p id="eerr" class="err" role="alert"></p>
  <div class="row sp"><div class="row"><button class="pri">Guardar</button><button type="button" id="ecan">Cancelar</button></div><button type="button" id="edel" class="err">Borrar receta</button></div>
 </form></dialog>

@@ -1,8 +1,8 @@
 // Reglas del menú. Sin interfaz: se puede probar por separado.
 const Motor = (() => {
-  const GRUPOS = {legumbres:'Legumbres',hidratos:'Hidratos',verduras:'Verduras',pescado:'Pescado',carne:'Carne',huevos:'Huevos',otros:'Otros'};
+  const GRUPOS = {verduras:'Verduras',hidratos:'Hidratos de carbono',legumbres:'Legumbres',huevos:'Huevo',pescado:'Pescado',carne:'Carne',pollo:'Pollo o pavo',otros:'Otros',salsas:'Salsas'};
   const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
-  const BIT = {legumbres:1,hidratos:2,verduras:4,pescado:8,carne:16,huevos:32,otros:0};
+  const BIT = {legumbres:1,hidratos:2,verduras:4,pescado:8,carne:16,huevos:32,pollo:64,otros:0,salsas:0};
   const plano = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const clave = s => plano(s).split(/\s+/).map(w=>w.replace(/(?<=[^aeiou])es$|s$/,'')).join(' ');
   const mascara = r => r ? r.grupos.reduce((m,g)=>m|(BIT[g]||0),0) : 0;
@@ -110,9 +110,16 @@ const Motor = (() => {
     });
     return out;
   }
+  // Congelador: envases es la lista de raciones de cada envase, p. ej. [2,2,1].
+  const suma=e=>e.reduce((a,b)=>a+b,0), reparte=n=>[...Array(Math.floor(n/2)).fill(2),...(n%2?[1]:[])];
+  function saca(env,n=2){ const e=[...env].sort((a,b)=>b-a); if(suma(e)<n) return null; if(e.includes(n)) return [n];
+    const chicos=[]; let t=0; for(const x of e) if(x<n&&t+x<=n){chicos.push(x);t+=x;} if(t===n) return chicos;
+    const grande=e.filter(x=>x>n).pop(); if(grande) return [grande]; const o=[];t=0; for(const x of e){o.push(x);t+=x;if(t>=n)break;} return o; }
+  const quita=(env,q)=>{const e=[...env];for(const x of q){const i=e.indexOf(x);if(i>=0)e.splice(i,1);}return e;};
+  function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, u=String(r.url||'').trim(); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),congelado:Math.max(0,Math.round(+r.congelado)||0),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
@@ -130,6 +137,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,avisos,normal,congelado,delDomingo,coste,prepara};
+  return {escala,GRUPOS,DIAS,plano,pareja,generar,acompana,alternativas,alternativasPareja,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,coste,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

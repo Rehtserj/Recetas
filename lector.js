@@ -2,14 +2,14 @@
 const Lector = (() => {
   const plano=Motor.plano, hay=(t,l)=>l.find(w=>new RegExp('(^|[^a-z])'+w+'(s|es)?([^a-z]|$)').test(t));
   const CL={legumbres:['lenteja','garbanzo','alubia','judia blanca','judion','frijol','guisante','soja texturizada','hummus','faba','fabada','haba'],pescado:['pescado','salmon','merluza','bacalao','atun','bonito','lubina','dorada','sardina','boqueron','gamba','langostino','calamar','sepia','pulpo','mejillon','trucha','caballa','rape','almeja'],
-    hidratos:['pasta','espagueti','macarron','lasana','arroz','risotto','patata','noodle','fideo','noqui','gnocchi','quinoa','cuscus','pizza','pan','tortilla de maiz','boniato','polenta'],carne:['pollo','pavo','ternera','cerdo','carne','lomo','costilla','albondiga','hamburguesa','salchicha','cordero','conejo','jamon','chorizo','bacon','panceta'],
+    hidratos:['pasta','espagueti','macarron','lasana','arroz','risotto','patata','noodle','fideo','noqui','gnocchi','quinoa','cuscus','pizza','pan','tortilla de maiz','boniato','polenta'],pollo:['pollo','pavo'],carne:['ternera','cerdo','carne','lomo','costilla','albondiga','hamburguesa','salchicha','cordero','conejo','jamon','chorizo','bacon','panceta'],
     huevos:['huevo','tortilla','revuelto'],verduras:['calabacin','berenjena','pimiento','brocoli','coliflor','espinaca','acelga','repollo','col','menestra','judia verde','calabaza','zanahoria','puerro','alcachofa','esparrago','ensalada','champinon','seta','pepino','gazpacho','verdura','lechuga','tomate']};
   function clasifica(r){const n=plano(r.nombre),t=r.ingredientes.map(plano),g=[];
     for(const k in CL)if(hay(n,CL[k]))g.push(k);
     if(!g.length)for(const k in CL)if(t.some(x=>hay(x,CL[k])))g.push(k);
     const grupos=g.length?g.slice(0,2):['otros'];
     let b='';for(const k of grupos)b=b||hay(n,CL[k]||[])||t.map(x=>hay(x,CL[k]||[])).find(Boolean)||'';
-    const plato=/\b(crema|sopa|gazpacho|salmorejo|pure|menestra|ensalada|consome)\b/.test(n)&&!grupos.some(x=>['pescado','carne','legumbres'].includes(x))?'primero':['pescado','carne'].includes(grupos[0])&&!grupos.some(x=>['hidratos','legumbres','verduras'].includes(x))?'segundo':'unico';
+    const plato=/\b(crema|sopa|gazpacho|salmorejo|pure|menestra|ensalada|consome)\b/.test(n)&&!grupos.some(x=>['pescado','carne','pollo','legumbres'].includes(x))?'primero':['pescado','carne','pollo'].includes(grupos[0])&&!grupos.some(x=>['hidratos','legumbres','verduras'].includes(x))?'segundo':'unico';
     return{...r,plato,grupos,base:b||'',comida:grupos.some(x=>['legumbres','hidratos','verduras','pescado'].includes(x)),cena:!grupos.includes('legumbres')};}
   const limpia=s=>s.replace(/^\s*(?:\d\uFE0F?\u20E3)+/u,'').replace(/[\p{Extended_Pictographic}\uFE0F\u20E3\u200D]/gu,' ').replace(/#[\p{L}\d_]+/gu,' ').replace(/^\s*(?:[-–—•·*▪✓✔➡→>]+|\d+\s*[.)ºª]-?|paso\s*\d+\s*[:.-]?)\s*/i,'').replace(/\s+/g,' ').trim();
   const CAN=/^(?:\d|[½¼¾]|un[ao]?\s|media\s|medio\s|sal\b|aceite\b|pimienta\b|al gusto|una pizca)/i, VERB=/^(?:se\s|en una?\s|en el\s|cuando\b|mientras\b|despu[eé]s\b|luego\b|primero\b|una vez\b|por [uú]ltimo|finalmente|\p{L}+(?:ar|er|ir|mos|amos|a|e)\s)/iu;
