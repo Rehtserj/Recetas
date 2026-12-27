@@ -84,7 +84,9 @@ const Motor = (() => {
   const con = x => CON[x]||[x,...Object.keys(CL).filter(k=>hay(plano(x),CL[k]))];
   const limpiaCon = l => { const v=[]; for(const x of Array.isArray(l)?l:[]){ const t=String(x||'').replace(/[~<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40), k=CON[x]?x:Object.keys(CON).find(k=>plano(CON[k][0])===plano(t))||t; if(k&&!v.some(y=>plano(y)===plano(k))) v.push(k); } return [...Object.keys(CON).filter(k=>v.includes(k)),...v.filter(x=>!CON[x])].slice(0,12); };
   const raiz = id => String(id||'').split('~')[0];
-  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),frio:esFrio(r)&&!CALIENTE.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,...(r.plato==='segundo'?{}:{envases:[],congelado:0})}; }
+  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),frio:esFrio(r)&&!CALIENTE.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,envCon:undefined,...congCon(r,x)}; }
+  // Envases de la variante: los suyos, congelados ya con el extra (envCon). Un segundo puede usar también los de la receta sola, con el extra hecho en el día.
+  const congCon = (r,x) => { const e=r.envCon?.[x]||[]; return r.plato==='segundo'&&(r.envases?.length||0)&&suma(e)<2?{}:{envases:e,congelado:suma(e)}; };
   const variantes = rs => rs.flatMap(r=>[r,...(r.plato!=='unico'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
   // Extra: la carne, el pollo, el pavo, el huevo o el pescado que acompaña a otra cosa ("pasta con carne", "judías con pollo"). Cada uno, una vez por semana.
   const EXTRA = {carne:'carne',pollo:'pollo',pavo:'pavo',huevos:'huevo',pescado:'pescado'};
@@ -253,10 +255,12 @@ const Motor = (() => {
     const grande=e.filter(x=>x>n).pop(); if(grande) return [grande]; const o=[];t=0; for(const x of e){o.push(x);t+=x;if(t>=n)break;} return o; }
   const quita=(env,q)=>{const e=[...env];for(const x of q){const i=e.indexOf(x);if(i>=0)e.splice(i,1);}return e;};
   function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
+  // Envases de cada extra, {pollo:[2,1]}, sin los vacíos.
+  const limpiaEnvCon=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).map(([x,e])=>[limpiaCon([x])[0],(Array.isArray(e)?e:[]).map(n=>Math.round(+n)).filter(n=>n>0&&n<=20).slice(0,60).sort((a,b)=>b-a)]).filter(([x,e])=>x&&e.length));
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
     const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,favorita:!!r.favorita,soloCong:!!r.soloCong,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,frio:esFrio(r),congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
-    return o; }
+    const ec=limpiaEnvCon(r.envCon); if(Object.keys(ec).length) o.envCon=ec; return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
     if(f) return (e?e+' y ':'')+f; return Math.abs(v-e)<.03?String(e):String(Math.max(.1,Math.round(v*10)/10)).replace('.',','); };
