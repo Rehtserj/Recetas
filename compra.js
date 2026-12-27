@@ -45,9 +45,12 @@ const Compra = (() => {
     const v=exacta||['vaso','taza','cucharada','cucharadita'].includes(u)?num(n):String(Math.ceil(n-.03));return u?v+' '+u+(n>1.02&&v!=='1'?'s':''):v;}
   const junta=(a,b)=>{const o=a.map(x=>[...x]);for(const [n,u] of b){const y=o.find(x=>x[1]===u);if(y)y[0]+=n;else o.push([n,u]);}return o;};
   const texto=x=>[x.txt,...(x.cants||[]).map(c=>mira(c))].filter(Boolean).join(' + ')+(x.algo&&(x.txt||x.cants?.length)?' y algo más':'');
-  // platos: [{nombre, ingredientes, f}], con f lo que hay que multiplicar. Devuelve cada cosa una vez, con todo sumado y de qué platos sale.
-  function suma(platos){const m=new Map();for(const p of platos)for(const g of p.ingredientes)for(const x of lee(g)){const k=clave(x.nombre),y=m.get(k)||{clave:k,nombre:x.nombre,cants:[],algo:false,de:[],despensa:DESP.test(k)};m.set(k,y);
-      const c=x.n===null?[]:[[x.n*p.f,x.u]];y.cants=junta(y.cants,c);if(!c.length)y.algo=true;
+  // Quita de una cosa de la lista lo que pedían unos platos (sus claves en de). Si ya no la pide nadie ni se apuntó a mano, sobra.
+  function resta(x,claves){const de={...x.de},cants=(x.cants||[]).map(c=>[...c]);for(const k of claves){for(const [n,u] of de[k]?.cants||[]){const y=cants.find(c=>c[1]===u);if(y)y[0]-=n;}delete de[k];}
+    const {algo,...z}=x,r={...z,de,cants:cants.filter(c=>c[0]>.01)};if(Object.values(de).some(d=>d.algo))r.algo=true;return{x:r,sobra:!r.mano&&!r.txt&&!r.cants.length&&!Object.keys(de).length};}
+  // platos: [{nombre, clave, ingredientes, f}], con f lo que hay que multiplicar. Devuelve cada cosa una vez, con todo sumado y de qué platos sale.
+  function suma(platos){const m=new Map();for(const p of platos)for(const g of p.ingredientes)for(const x of lee(g)){const k=clave(x.nombre),y=m.get(k)||{clave:k,nombre:x.nombre,cants:[],algo:false,de:[],por:{},despensa:DESP.test(k)};m.set(k,y);
+      const c=x.n===null?[]:[[x.n*p.f,x.u]];y.cants=junta(y.cants,c);if(!c.length)y.algo=true;if(p.clave){const q=y.por[p.clave]||={cants:[]};q.cants=junta(q.cants,c);if(!c.length)q.algo=true;}
       if(!/gluten/i.test(y.nombre)&&(x.nombre.length<y.nombre.length||/gluten/i.test(x.nombre)))y.nombre=x.nombre;
       const d=y.de.find(z=>z.plato===p.nombre)||(y.de.push({plato:p.nombre,cants:[],alt:''}),y.de.at(-1));d.cants=junta(d.cants,c);d.alt=d.alt||x.alt;}
     return[...m.values()].sort((a,b)=>a.despensa-b.despensa||a.nombre.localeCompare(b.nombre,'es'));}
@@ -55,6 +58,6 @@ const Compra = (() => {
   const aMano=t=>String(t||'').replace(/(\d),(\d)/g,'$1.$2').split(/\s*[,\n]\s*/).map(x=>{const c=cantidad(x,true),r=c.resto.trim();return{nombre:r&&r[0].toUpperCase()+r.slice(1),cants:c.n===null?[]:[[c.n,c.u]]};}).filter(x=>x.nombre);
   // Una cantidad sola: "1 kg + 2" → {cants}. Si no se entiende, se guarda el texto.
   function soloCant(t){t=t.trim();const l=t.split(/\s*\+\s*/).filter(Boolean).map(x=>cantidad(x.replace(/(\d),(\d)/g,'$1.$2')));return l.every(c=>c.n!==null&&!c.resto)?{cants:junta([],l.map(c=>[c.n,c.u])),txt:''}:{cants:[],txt:t};}
-  return {lee,clave,suma,junta,texto,mira,aMano,soloCant};
+  return {lee,clave,suma,resta,junta,texto,mira,aMano,soloCant};
 })();
 if(typeof module!=='undefined')module.exports=Compra;

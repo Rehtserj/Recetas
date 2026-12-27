@@ -109,6 +109,8 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
 #clista .hecho b{text-decoration:line-through;font-weight:500;color:var(--soft)}#clista .hecho .cant{color:var(--soft);font-weight:400}#clista h3{font-size:16px}#clista .sp{margin-top:20px}#clista .sp button{min-height:36px;padding:0 12px;font-size:14px}
 #csug div{display:flex;border-bottom:1px solid var(--line)}#csug div:last-child{border:0}#csug button{border:0;font-weight:500}#csug button+button{flex:none;width:48px;padding:0;color:var(--soft)}
 #cm h3{font-size:16px;margin-top:16px}#cm h3+.clis{margin-top:2px}#cm .csem{margin-top:14px;border-bottom:2px solid var(--line)}#cm .csem h3{margin:0}#cm .step{gap:3px;margin-left:8px}#cm .step button{width:36px;min-height:36px;font-size:18px}#cm .step b{font-size:16px;min-width:26px;line-height:1.05}#cm .step b::after{content:"pers.";display:block;font-size:11px;font-weight:400;color:var(--soft)}#cm h2{font-size:21px}
+.cdes{display:flex;align-items:center;gap:8px;border:1.5px solid var(--lemon);border-radius:8px;padding:6px 6px 6px 12px;margin-bottom:10px;font-size:14.5px;line-height:1.25}.cdes span{flex:1}.cdes button{flex:none;min-height:36px;padding:0 12px;font-size:14px}.cdes button+button{width:36px;padding:0;border:0;background:none}
+.clis .quita{flex:1;padding:8px 0;line-height:1.25}
 /* Ficha de una receta: cabecera del color de su categoría y todo lo demás, junto. */
 /* Crece con la receta hasta ocupar casi toda la pantalla, para deslizar lo menos posible. */
 #ver:has(.fi){padding:0;width:min(640px,calc(100vw - 12px));max-width:none;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}.fi{padding:0 14px 14px;font-size:15px;line-height:1.35}.fi>*+*{margin-top:7px}
@@ -127,6 +129,7 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
 <form id="cf"><label class="f">Clave o enlace de invitación<input id="cclave" type="password" required autocomplete="off"></label><details id="cotro" style="margin-top:12px"><summary class="soft">Cambiar el repositorio de datos</summary><input id="crepo" aria-label="Repositorio de datos" placeholder="usuario/recetas-datos" autocapitalize="off" autocomplete="off"></details><button class="pri" style="margin-top:14px">Conectar</button><p id="cest" role="status"></p></form></section>
 <p id="estado" class="soft">Cargando tus recetas…</p>
 <section id="s-menu" hidden>
+ <div class="cdes" hidden></div>
  <div id="sacar" hidden></div>
  <div class="ctl"><div class="row"><button id="prev" aria-label="Semana anterior">‹</button><h2 id="semana"></h2><button id="next" aria-label="Semana siguiente">›</button></div>
  <label class="ck"><input type="checkbox" id="domingo">Cocino el domingo para lunes y martes</label>
@@ -136,6 +139,7 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
  <div id="compra"></div>
 </section>
 <section id="s-lista" hidden>
+ <div class="cdes" hidden></div>
  <div class="ctl"><h2>Lista de la compra</h2><div class="row der"><button id="cmenu" class="pri">Completar compra con menús</button></div></div>
  <form id="cf2" class="row" style="flex-wrap:nowrap"><input id="cq" maxlength="120" placeholder="Añadir: leche, 2 kg de patatas" aria-label="Añadir a la lista de la compra" autocomplete="off" enterkeyhint="done"><button style="flex:none">Añadir</button></form>
  <div id="csug" class="lista" style="margin-top:4px" hidden></div>
