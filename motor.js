@@ -15,7 +15,7 @@ const Motor = (() => {
     for(let i=0;i<5;i++){ if(m[i]){ms.push(m[i]._m);if(m[i].grupos[0] in n)n[m[i].grupos[0]]++;} if(con[i]) ms.push(con[i]._m); const x=masCon(m,con,i); if(x&8) peces++; if(m[i]&&!(x&15)) c+=300; }
     c+=faltan(ms)*300; if(hoy.length) c+=faltan(hoy)*120; if(peces>1) c+=(peces-1)*250; for(const g in n) if(n[g]>2) c+=(n[g]-2)*30; return c; }
 
-  // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper, sinPescado:[5] días sin pescado en la comida ni en la cena}. Huecos 0-4 comidas, 5-9 cenas.
+  // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper, sinPescado:[5] días sin pescado en la comida ni en la cena, sinCalentar:[5] comidas que no se pueden calentar}. Huecos 0-4 comidas, 5-9 cenas.
   const comen = (ctx,i) => ctx.gente?.[i]??2;
   // Para uno solo cuenta si hay un envase de 1, para no descongelar de más.
   // soloCong: solo sale si hay en el congelador. enLista (lo calcula la app): está en el registro de carne, pescado y otros, sin saber cuántas raciones son.
@@ -25,6 +25,10 @@ const Motor = (() => {
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
 
   const sinTupper = (r,i,ctx) => i<5&&!!ctx.tupper?.[i]&&r.tupper===false;
+  // Se toma en frío: lo que diga la receta y, si aún no lo dice, lo que parezca por el nombre.
+  const FRIO = /\bensalad(a|illa)s?\b|^empanada\b|\b(gazpacho|salmorejo|ajoblanco|vichyssoise|asadilla|sushi|poke|ceviche|carpaccio|marinado|hummus|tabule|melon)\b|\btortilla de patata|\bhuevos? rellenos?\b/;
+  const esFrio = r => typeof r.frio==='boolean'?r.frio:FRIO.test(plano(r.nombre||''));
+  const noFrio = (r,i,ctx) => i<5&&!!ctx.sinCalentar?.[i]&&!esFrio(r);
   const pezNo = (r,i,ctx) => !!ctx.sinPescado?.[i%5]&&r.grupos.includes('pescado');
 
   function coste(m,ctx){ let c=0;
@@ -32,6 +36,7 @@ const Motor = (() => {
       if(pegaTiempo(r,i,ctx)) c+=100;
       if(noHay(r,i,ctx)) c+=1500;
       if(sinTupper(r,i,ctx)) c+=180;
+      if(noFrio(r,i,ctx)) c+=1500;
       if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
       if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
@@ -70,11 +75,13 @@ const Motor = (() => {
   const CON = {pollo:['Pollo','pollo'],pavo:['Pavo','pollo'],picada:['Carne picada','carne'],filete:['Filete empanado','carne'],huevo:['Huevo','huevos'],frito:['Huevo frito','huevos']};
   // Lo empanado, el huevo frito y el arroz con huevo no aguantan en un tupper: esa variante no vale para llevar, aunque la receta sola sí.
   const NOTUP = /\bempanad[oa]s?\b|\bhuevos? fritos?\b|\barroz (y|con) huevos?\b|\bhuevos? (y|con) arroz\b/;
+  // Extras que no apetecen fríos: con ellos, el plato deja de valer para los días sin calentar.
+  const CALIENTE = /\bcarne picada\b|\bhuevos? fritos?\b/;
   // Lo que no está en la lista lo escribe quien edita la receta ("atún") y se guarda tal cual; su categoría sale del texto.
   const con = x => CON[x]||[x,...Object.keys(CL).filter(k=>hay(plano(x),CL[k]))];
   const limpiaCon = l => { const v=[]; for(const x of Array.isArray(l)?l:[]){ const t=String(x||'').replace(/[~<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40), k=CON[x]?x:Object.keys(CON).find(k=>plano(CON[k][0])===plano(t))||t; if(k&&!v.some(y=>plano(y)===plano(k))) v.push(k); } return [...Object.keys(CON).filter(k=>v.includes(k)),...v.filter(x=>!CON[x])].slice(0,12); };
   const raiz = id => String(id||'').split('~')[0];
-  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,...(r.plato==='segundo'?{}:{envases:[],congelado:0})}; }
+  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),frio:esFrio(r)&&!CALIENTE.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,...(r.plato==='segundo'?{}:{envases:[],congelado:0})}; }
   const variantes = rs => rs.flatMap(r=>[r,...(r.plato!=='unico'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
   // Extra: la carne, el pollo, el pavo, el huevo o el pescado que acompaña a otra cosa ("pasta con carne", "judías con pollo"). Cada uno, una vez por semana.
   const EXTRA = {carne:'carne',pollo:'pollo',pavo:'pavo',huevos:'huevo',pescado:'pescado'};
@@ -95,6 +102,7 @@ const Motor = (() => {
     if(pegaTiempo(r,i,ctx)) c+=100;
     if(noHay(r,i,ctx)) c+=1500;
     if(sinTupper(r,i,ctx)) c+=180;
+    if(noFrio(r,i,ctx)) c+=1500;
       if(pezNo(r,i,ctx)) c+=500;
     if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
     if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
@@ -104,8 +112,8 @@ const Motor = (() => {
     c+=costeMemoria(ctx.recientes?.[r._r],r.favorita)*.6; if(cerca(r,i,ctx)) c+=1500;
     return c;
   }
-  // El plato no encaja con el tiempo de ese día o con cocinar el domingo.
-  const noEncaja = (r,i,ctx) => pegaTiempo(r,i,ctx)||!!ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx);
+  // El plato no encaja con el tiempo de ese día, con cocinar el domingo o con no poder calentar.
+  const noEncaja = (r,i,ctx) => noFrio(r,i,ctx)||pegaTiempo(r,i,ctx)||!!ctx.domingo&&i<2&&!r.aguanta&&!congelado(r,i,ctx);
   // Al ajustar un menú ya hecho: lo que se ha pedido manda, y cada plato que cambia cuesta, para tocar los menos posibles.
   function costeAjuste(m,con,ctx){ const a=ctx.ajuste; if(!a) return 0; let c=0;
     for(let i=0;i<10;i++){ const q=i<5?con[i]:null; if((m[i]?m[i].id:null)!==a.ids[i]) c+=80; if(i<5&&(q?q.id:null)!==(a.cons[i]||null)) c+=50;
@@ -190,6 +198,7 @@ const Motor = (() => {
       if(m.findIndex(x=>x&&x._r===r._r)<i) out.push(`${r.nombre} sale dos veces.`);
       const t=pareja(r,i), a=id.get(cons[i]);
       for(const x of [r,a]) if(x&&sinTupper(x,i,ctx)) out.push(`${d}: ${x.nombre} no vale para tupper.`);
+      for(const x of [r,a]) if(x&&noFrio(x,i,ctx)) out.push(`${d}: ${x.nombre} no se toma en frío y ese día no podéis calentar.`);
       for(const x of [r,a]) if(x&&pezNo(x,i,ctx)) out.push(`${d}, ${q}: ${x.nombre} lleva pescado y ese día no queréis.`);
       for(const x of [r,a]) if(x&&cerca(x,i,ctx)) out.push(`${d}, ${q}: ${x.nombre} es de vuestros favoritos, pero lo tenéis también a menos de dos semanas.`);
       for(const x of [r,a]) if(x&&!deTemporada(x,ctx)) out.push(`${d}, ${q}: ${x.nombre} es de ${x.temporada}.`);
@@ -211,7 +220,7 @@ const Motor = (() => {
   function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,favorita:!!r.favorita,soloCong:!!r.soloCong,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,favorita:!!r.favorita,soloCong:!!r.soloCong,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,frio:esFrio(r),congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
@@ -232,6 +241,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,limpiaCon,CL,hay,raiz,variante,variantes,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,variante,variantes,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;
