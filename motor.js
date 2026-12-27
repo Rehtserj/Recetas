@@ -64,8 +64,8 @@ const Motor = (() => {
     huevos:['huevo','tortilla','revuelto'],verduras:['calabacin','berenjena','pimiento','brocoli','coliflor','espinaca','acelga','repollo','col','menestra','judia verde','calabaza','zanahoria','puerro','alcachofa','esparrago','ensalada','champinon','seta','pepino','gazpacho','verdura','lechuga','tomate']};
   // Un primero al que se le pone pollo, pavo, carne picada, filete empanado o huevo pasa a plato único. La variante no se guarda: se calcula, con id "receta~pollo".
   const CON = {pollo:['Pollo','pollo'],pavo:['Pavo','pollo'],picada:['Carne picada','carne'],filete:['Filete empanado','carne'],huevo:['Huevo','huevos'],frito:['Huevo frito','huevos']};
-  // Lo empanado y el huevo frito no aguantan en un tupper: esa variante no vale para llevar, aunque la receta sola sí.
-  const NOTUP = /\bempanad[oa]s?\b|\bhuevos? fritos?\b/;
+  // Lo empanado, el huevo frito y el arroz con huevo no aguantan en un tupper: esa variante no vale para llevar, aunque la receta sola sí.
+  const NOTUP = /\bempanad[oa]s?\b|\bhuevos? fritos?\b|\barroz (y|con) huevos?\b|\bhuevos? (y|con) arroz\b/;
   // Lo que no está en la lista lo escribe quien edita la receta ("atún") y se guarda tal cual; su categoría sale del texto.
   const con = x => CON[x]||[x,...Object.keys(CL).filter(k=>hay(plano(x),CL[k]))];
   const limpiaCon = l => { const v=[]; for(const x of Array.isArray(l)?l:[]){ const t=String(x||'').replace(/[~<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40), k=CON[x]?x:Object.keys(CON).find(k=>plano(CON[k][0])===plano(t))||t; if(k&&!v.some(y=>plano(y)===plano(k))) v.push(k); } return [...Object.keys(CON).filter(k=>v.includes(k)),...v.filter(x=>!CON[x])].slice(0,12); };
