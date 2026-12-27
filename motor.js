@@ -19,9 +19,12 @@ const Motor = (() => {
   const comen = (ctx,i) => ctx.gente?.[i]??2;
   // Para uno solo cuenta si hay un envase de 1, para no descongelar de más.
   // soloCong: solo sale si hay en el congelador. enLista (lo calcula la app): está en el registro de carne, pescado y otros, sin saber cuántas raciones son.
-  const congelado = (r,i,ctx) => !!r && (!!r.enLista||(comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2)) && !delDomingo(r,i,ctx);
+  // ctx.elige[hueco][receta]: lo que se ha dicho a mano, true si se coge del congelador y false si se cocina. Si falta, se decide solo.
+  const aMano = (r,i,ctx) => ctx.elige?.[i]?.[raiz(r.id)];
+  const congelado = (r,i,ctx) => { if(!r) return false; const e=aMano(r,i,ctx); return e===true?!!r.enLista||!!saca(r.envases||[],comen(ctx,i)):(e!==false||!!r.soloCong)&&siCabe(r,i,ctx); };
+  const siCabe = (r,i,ctx) => (!!r.enLista||(comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2)) && !delDomingo(r,i,ctx);
   const noHay = (r,i,ctx) => !!r.soloCong&&!congelado(r,i,ctx);
-  const delDomingo = (r,i,ctx) => !!r && !r.soloCong && ctx.domingo && i<2 && r.aguanta;
+  const delDomingo = (r,i,ctx) => !!r && !r.soloCong && ctx.domingo && i<2 && r.aguanta && aMano(r,i,ctx)!==true;
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
 
   const sinTupper = (r,i,ctx) => i<5&&!!ctx.tupper?.[i]&&r.tupper===false;
