@@ -280,6 +280,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;
