@@ -18,8 +18,10 @@ const Motor = (() => {
   // ctx: {tiempo:[10], domingo, recientes:{id:semanas sin salir}, temporada, gente:[10] con los que comen en casa (0, nadie), tupper:[5] comidas que se llevan en tupper, sinPescado:[5] días sin pescado en la comida ni en la cena}. Huecos 0-4 comidas, 5-9 cenas.
   const comen = (ctx,i) => ctx.gente?.[i]??2;
   // Para uno solo cuenta si hay un envase de 1, para no descongelar de más.
-  const congelado = (r,i,ctx) => !!r && (comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2) && !delDomingo(r,i,ctx);
-  const delDomingo = (r,i,ctx) => !!r && ctx.domingo && i<2 && r.aguanta;
+  // soloCong: solo sale si hay en el congelador. enLista (lo calcula la app): está en el registro de carne, pescado y otros, sin saber cuántas raciones son.
+  const congelado = (r,i,ctx) => !!r && (!!r.enLista||(comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2)) && !delDomingo(r,i,ctx);
+  const noHay = (r,i,ctx) => !!r.soloCong&&!congelado(r,i,ctx);
+  const delDomingo = (r,i,ctx) => !!r && !r.soloCong && ctx.domingo && i<2 && r.aguanta;
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
 
   const sinTupper = (r,i,ctx) => i<5&&!!ctx.tupper?.[i]&&r.tupper===false;
@@ -28,6 +30,7 @@ const Motor = (() => {
   function coste(m,ctx){ let c=0;
     for(let i=0;i<10;i++){ const r=m[i]; if(!r){if(comen(ctx,i)) c+=1000;continue;}
       if(pegaTiempo(r,i,ctx)) c+=100;
+      if(noHay(r,i,ctx)) c+=1500;
       if(sinTupper(r,i,ctx)) c+=180;
       if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
@@ -45,7 +48,7 @@ const Motor = (() => {
   // Verano: de mayo a septiembre. Invierno: de octubre a abril.
   const temporada = fecha => { const m=fecha.getMonth(); return m>=4&&m<=8?'verano':'invierno'; };
   const deTemporada = (r,ctx) => !r.temporada||!ctx.temporada||r.temporada===ctx.temporada;
-  const entra = (r,i,ctx) => (i<5?r.comida:r.cena)&&!r.finde&&deTemporada(r,ctx);
+  const entra = (r,i,ctx) => (i<5?r.comida:r.cena)&&!r.finde&&(!r.soloCong||!!r.enLista||r.congelado>0)&&deTemporada(r,ctx);
   // Memoria de otras semanas. menus: [[semanas de distancia, [ids]]]. Da a cada receta las semanas que hace que no sale;
   // la que nunca ha salido cuenta como si llevara esperando más que todo el historial.
   function memoria(recetas,menus){ const h=menus.reduce((a,[n])=>Math.max(a,n),0), o={}; if(!h) return o; for(const r of recetas) o[r.id]=h+5; for(const [n,ids] of menus) for(const y of ids){ const x=raiz(y); if(x in o) o[x]=Math.min(o[x],n); } return o; }
@@ -86,6 +89,7 @@ const Motor = (() => {
     if(p.some(x=>x&&x._r===r._r)) c+=1300;
     const n=con.filter((x,k)=>x&&k!==i&&x.id===r.id).length; if(n) c+=n*(r.congelado>=2&&r.congelado<2*(n+1)?120:45);
     if(pegaTiempo(r,i,ctx)) c+=100;
+    if(noHay(r,i,ctx)) c+=1500;
     if(sinTupper(r,i,ctx)) c+=180;
       if(pezNo(r,i,ctx)) c+=500;
     if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
@@ -106,7 +110,7 @@ const Motor = (() => {
   const opciones=(R,i,p,ctx)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&entra(r,i,ctx)&&r.id!==p[i].id):[];};
   // Platos que salen del congelador esta semana. ctx.congelados: 0 o 1, como mucho esos; de 2 en adelante, los que se quieren (si los hay). ctx.tope: máximo que se admite, si es otro.
   function costeCongelados(m,con,ctx){ const q=ctx.congelados; if(q===undefined) return 0; const n=cuentaCongelados(m,con,ctx),t=ctx.tope??q; return n>t?(n-t)*400:q>1&&n<q?(q-n)*170:0; }
-  function cuentaCongelados(m,con,ctx){ let n=0; for(let i=0;i<10;i++){ if(m[i]&&m[i].congelado&&congelado(m[i],i,ctx)) n++; if(i<5&&con[i]&&con[i].congelado&&congelado(con[i],i,ctx)) n++; } return n; }
+  function cuentaCongelados(m,con,ctx){ let n=0; for(let i=0;i<10;i++){ if(congelado(m[i],i,ctx)) n++; if(i<5&&congelado(con[i],i,ctx)) n++; } return n; }
   function total(m,con,ctx,sin){ let c=costeCongelados(m,con,ctx)+costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
   const vale=(r,p,i)=>!!r&&!!p&&r.id!==p.id&&pareja(p,i)===r.plato;
   // Elige a la vez platos y acompañantes. fijos y fijosCon: id que se respeta; false en fijosCon deja ese día sin acompañar.
@@ -202,7 +206,7 @@ const Motor = (() => {
   function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,favorita:!!r.favorita,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,favorita:!!r.favorita,soloCong:!!r.soloCong,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);

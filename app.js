@@ -15,8 +15,10 @@ let listo=false;const D={recetas:new Map(),menus:new Map(),pendientes:new Map(),
 const clave=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function inicio(){const d=new Date();d.setHours(12,0,0,0);const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w+(w>=5?7:0));return d;}
 const mas=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
-const recetas=()=>[...D.recetas.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-const {raiz}=Motor, R=id=>D.recetas.get(id)||(String(id).includes('~')?Motor.variante(D.recetas.get(raiz(id)),id.split('~')[1]):undefined);
+// Los platos "solo si hay en el congelador" también valen si están, con el mismo nombre, en Carne, pescado y otros.
+const viva=r=>r?.soloCong?{...r,enLista:[...D.congelador.values()].some(c=>plano(c.nombre)===plano(r.nombre)&&(c.paq?.length||c.duda))}:r;
+const recetas=()=>[...D.recetas.values()].map(viva).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+const {raiz}=Motor, R=id=>viva(D.recetas.get(id))||(String(id).includes('~')?Motor.variante(viva(D.recetas.get(raiz(id))),id.split('~')[1]):undefined);
 const lista=a=>a.length>1?a.slice(0,-1).join(', ')+' o '+a[a.length-1]:a[0]||'';
 const conQue=r=>r.comida&&r.plato!=='unico'&&r.unicoCon?.length?'Plato único con '+lista(r.unicoCon.map(x=>Motor.con(x)[0].toLowerCase())):'';
 // Al abrir un cuadro no se marca ningún botón. Tocar fuera equivale a cancelar.
@@ -26,7 +28,7 @@ document.querySelectorAll('dialog').forEach(d=>{const fuera=e=>{const r=d.getBou
 let tt;function toast(t,ms=3500){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms);}
 
 function guarda(path,data,borrar){const [c,id]=path.split('/');Datos.pon(c,id,borrar?null:data);return Promise.resolve();}
-const limpia=r=>{const {id,...x}=r;return x;};
+const limpia=r=>{const {id,enLista,...x}=r;return x;};
 const conEnv=(r,env)=>({...r,envases:[...env].sort((a,b)=>b-a),congelado:env.reduce((a,b)=>a+b,0)});
 const ponReceta=r=>{D.recetas.set(r.id,r);pinta();return guarda('recetas/'+r.id,limpia(r)).catch(()=>{});};
 
@@ -79,19 +81,20 @@ function salidas(id){const v=veces(id);if(!v.length)return'Todavía no consta qu
 function sacas(){const hoy=clave(new Date()),quedan={},o=[];for(const k of [...D.menus.keys()].sort()){const l=new Date(k+'T12:00');if(clave(mas(l,4))<hoy)continue;const s=semana(k);
   for(let j=0;j<10;j++){const i=(j>>1)+(j%2)*5,dia=mas(l,i%5);if(clave(dia)<hoy)continue;
     for(const x of partes(s.platos[i])){const r=R(x.id),n=para(s,i,x);if(!r||x.hecho)continue;if(x.sacado){o.push({k,i,id:x.id,q:x.sacado,fuera:true});continue;}if(n>2)continue;const y=raiz(x.id),env=quedan[y]||r.envases;
-      if(!Motor.congelado(conEnv(r,env),i,{...s,gente:Array(10).fill(n)}))continue;const q=Motor.saca(env,n);if(!q)continue;quedan[y]=Motor.quita(env,q);
+      if(!Motor.congelado(conEnv(r,env),i,{...s,gente:Array(10).fill(n)}))continue;const q=Motor.saca(env,n);if(!q){if(r.enLista)o.push({k,i,id:x.id,q:[],texto:R(y).nombre,dia,cuando:mas(dia,i<5?-2:-1),fuera:false});continue;}quedan[y]=Motor.quita(env,q);
       o.push({k,i,id:x.id,q,texto:`${R(y).nombre} (${q.join('+')})`,dia,cuando:mas(dia,i<5?-2:-1),fuera:false});}}}
   return o;}
 const COPO='<svg class="copo" viewBox="0 0 24 24" role="img" aria-label="Congelado"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 3 3-3M9 20.5l3-3 3 3M3 11l4.2-1.2L6 5.6M21 13l-4.2 1.2 1.2 4.2M3 13l4.2 1.2L6 18.4M21 11l-4.2-1.2L18 5.6"/></svg>';
 // El copo va pegado a la última palabra, para que no se quede solo en otra línea.
 const conCopo=n=>{const w=n.split(' '),u=w.pop();return`${esc(w.join(' '))} <span style="white-space:nowrap">${esc(u)}${COPO}</span>`;};
+const SIQUEDA='Apuntado. Si era lo último, quítalo de la lista del congelador.';
 // "Ya está fuera": el envase sale de la lista del congelador y queda apuntado en el plato (sacado). Si ya estaba, lo devuelve.
 function ponFuera(k,i,id){const m=D.menus.get(k),s=semana(k),x=partes(s.platos[i]).find(p=>p.id===id),r=R(raiz(id));if(!m||!x||!r)return;let env,t;
-  if(x.sacado){env=[...r.envases,...x.sacado];t=`Vuelve al congelador: ${r.nombre} (${x.sacado.join('+')}).`;delete x.sacado;}
-  else{const h=sacas().find(h=>h.k===k&&h.i===i&&h.id===id);if(!h)return;env=Motor.quita(r.envases,h.q);x.sacado=h.q;t=`Quitado del congelador: ${h.texto}.`;}
+  if(x.sacado){env=[...r.envases,...x.sacado];t=`Vuelve al congelador: ${r.nombre}${x.sacado.length?` (${x.sacado.join('+')})`:''}.`;delete x.sacado;}
+  else{const h=sacas().find(h=>h.k===k&&h.i===i&&h.id===id);if(!h)return;env=Motor.quita(r.envases,h.q);x.sacado=h.q;t=h.q.length?`Quitado del congelador: ${h.texto}.`:SIQUEDA;}
   const d={...m,platos:s.platos};D.menus.set(k,d);ponReceta(conEnv(r,env));guarda('menus/'+k,d).catch(()=>{});toast(t);}
 // Los envases que ya cuentan para una semana anterior no se vuelven a ofrecer en las siguientes.
-const usables=s=>{const k0=clave(lunes),antes=sacas().filter(x=>x.k<k0&&!x.fuera);return Motor.variantes(recetas().map(r=>{const q=antes.filter(x=>raiz(x.id)===r.id).flatMap(x=>x.q);return q.length?conEnv(r,Motor.quita(r.envases,q)):r;}).map(r=>{const v=s.platos.flatMap(partes).filter(p=>raiz(p.id)===r.id&&(p.sacado||p.hecho&&p.cong)).flatMap(p=>p.sacado||p.sale||[2]);return v.length?conEnv(r,[...r.envases,...v]):r;}));};
+const usables=s=>{const k0=clave(lunes),antes=sacas().filter(x=>x.k<k0&&!x.fuera);return Motor.variantes(recetas().map(r=>{const q=antes.filter(x=>raiz(x.id)===r.id).flatMap(x=>x.q);return q.length?conEnv(r,Motor.quita(r.envases,q)):r;}).map(r=>{const v=s.platos.flatMap(partes).filter(p=>raiz(p.id)===r.id&&(p.sacado||p.hecho&&p.cong)).flatMap(p=>p.sacado||p.sale||[2]);return v.length?conEnv(r,[...r.envases,...v]):r.soloCong&&s.platos.flatMap(partes).some(p=>raiz(p.id)===r.id&&(p.sacado||p.hecho))?{...r,enLista:true}:r;}));};
 
 function etiquetas(r,i,s,p){if(p?.hecho)return['Hecho'];const c=contexto(s),n=para(s,i,p),t=[Motor.delDomingo(r,i,c)?'Del domingo':Motor.congelado(r,i,c)&&n<=2?'Del congelador':TR[r.tarda]];if(n!==2)t.push('Para '+n);return t;}
 // En el menú, cada plato lleva solo su nombre y si se cocina el domingo; lo demás está al tocarlo.
@@ -114,7 +117,7 @@ function pintaMenu(){const s=semana(),fin=mas(lunes,4),f=(d,o)=>d.toLocaleDateSt
   const hay=s.platos.some(Boolean);$('gen').textContent=hay?'Rehacer el menú':'Hacer el menú';$('gen').disabled=!D.recetas.size;
   $('otros').hidden=!s.otros.length;$('otros').textContent='También hicisteis: '+s.otros.join(', ');
   $('avisos').hidden=!hay;$('compra').hidden=!hay;if(!hay)return;
-  const a=Motor.avisos(usables(s),contexto(s),idsDe(s),consDe(s));
+  const a=[...Motor.avisos(usables(s),contexto(s),idsDe(s),consDe(s)),...s.platos.flatMap((p,i)=>clave(mas(lunes,i%5))<=hoy?[]:partes(p).filter(x=>!x.hecho&&!x.sacado).map(x=>R(x.id)).filter(r=>r?.soloCong&&!r.enLista&&!r.congelado).map(r=>`${DIAS[i%5]}, ${i<5?'comida':'cena'}: ${r.nombre} solo sale si hay en el congelador y no queda.`))];
   // Solo sale si algo no encaja con las reglas.
   $('avisos').hidden=!a.length;$('avisos').innerHTML=`<h3>Para revisar</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
   const c=contexto(s),lista=s.platos.flatMap((q,i)=>partes(q).map(p=>({p,i,r:R(p.id)}))).filter(x=>x.r&&!x.p.hecho).map(x=>!x.p.sacado&&(para(s,x.i,x.p)>2||!Motor.congelado(x.r,x.i,c))?x:x.p.id.includes('~')?{...x,r:{...x.r,raciones:0,ingredientes:[Motor.con(x.p.id.split('~')[1])[0]]}}:null).filter(Boolean),con=lista.filter(x=>x.r.ingredientes.length),sin=lista.filter(x=>!x.r.ingredientes.length);
@@ -130,7 +133,7 @@ function pintaRecetas(){const b=plano($('busca').value);
   $('nrec').textContent=l.length===D.recetas.size?`${l.length} recetas`:`${l.length} de ${D.recetas.size} recetas`;
   const gs=Object.keys(GRUPOS).map(g=>[g,l.filter(r=>r.grupos[0]===g)]).filter(x=>x[1].length);
   $('indice').innerHTML=gs.length>1?gs.map(([g,x])=>`<button data-ir="${g}" style="--c:${COL[g]}">${GRUPOS[g]} <span>${x.length}</span></button>`).join(''):'';
-  $('recs').innerHTML=gs.map(([g,x])=>`<section class="cat" id="cat-${g}"><h3 style="--c:${COL[g]}">${GRUPOS[g]}${dib(g)}</h3><ul>${x.map(r=>`<li><button data-receta="${esc(r.id)}"><b>${esc(r.nombre)}</b><span class="soft">${[servir(r),conQue(r),cuando(r)==='no'?'':CU[cuando(r)],TR[r.tarda],r.finde?'Solo fin de semana':'',TE[r.temporada],r.congelado?`Congelado: ${Motor.envTexto(r.envases)}`:'',r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.ingredientes.length?'':'Falta la receta'].filter(Boolean).join(' · ')}</span></button><button class="fav" data-fav="${esc(r.id)}" aria-pressed="${!!r.favorita}" aria-label="Favorita: ${esc(r.nombre)}">${COR}</button></li>`).join('')}</ul></section>`).join('')||`<p class="empty">${ver1==='nunca'&&!b?'Ya habéis hecho todas las recetas.':ver1==='favorita'&&!b?'Todavía no has marcado ninguna favorita. Toca el corazón que hay a la derecha de cada receta.':ver1==='finde'&&!b?'Todavía no has marcado ninguna receta así. Se marca con el botón Editar de cada receta.':'Ninguna receta coincide.'}</p>`;}
+  $('recs').innerHTML=gs.map(([g,x])=>`<section class="cat" id="cat-${g}"><h3 style="--c:${COL[g]}">${GRUPOS[g]}${dib(g)}</h3><ul>${x.map(r=>`<li><button data-receta="${esc(r.id)}"><b>${esc(r.nombre)}</b><span class="soft">${[servir(r),conQue(r),cuando(r)==='no'?'':CU[cuando(r)],TR[r.tarda],r.soloCong?'Solo si hay en el congelador':'',r.finde?'Solo fin de semana':'',TE[r.temporada],r.congelado?`Congelado: ${Motor.envTexto(r.envases)}`:'',r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.ingredientes.length?'':'Falta la receta'].filter(Boolean).join(' · ')}</span></button><button class="fav" data-fav="${esc(r.id)}" aria-pressed="${!!r.favorita}" aria-label="Favorita: ${esc(r.nombre)}">${COR}</button></li>`).join('')}</ul></section>`).join('')||`<p class="empty">${ver1==='nunca'&&!b?'Ya habéis hecho todas las recetas.':ver1==='favorita'&&!b?'Todavía no has marcado ninguna favorita. Toca el corazón que hay a la derecha de cada receta.':ver1==='finde'&&!b?'Todavía no has marcado ninguna receta así. Se marca con el botón Editar de cada receta.':'Ninguna receta coincide.'}</p>`;}
 // Registro aparte de los platos: paq son los paquetes con lo que lleva cada uno, [3,2]; sin paquetes y con duda, no se sabe cuánto hay.
 const TC={carne:'Carne',pescado:'Pescado',otros:'Otros'};
 const paqTexto=c=>c.paq.length?c.paq.map(n=>c.unidad==='g'?n+' g':n).join(' + '):c.duda?'Sin apuntar cuánto':'No queda';
@@ -161,10 +164,10 @@ function ver(id,i=null,pers,k=0){const s=semana(),h=i!==null?s.platos[i]:null,p=
   d.innerHTML=`<div class="row sp">${h?`<b>${i<5?'Comida':'Cena'} del ${DIAS[i%5].toLowerCase()}</b>`:'<span></span>'}<span class="row"><button data-x="editar">Editar</button><button data-x="cerrar">Cerrar</button></span></div>
   ${ls.length>1?`<div class="row" style="margin:6px 0 14px">${ls.map(([x,n])=>`<button data-k="${n}" aria-pressed="${n===k}">${R(x.id).plato==='segundo'?'Segundo':'Primero'}: ${esc(R(x.id).nombre)}</button>`).join('')}</div>`:''}
   <h2 style="margin-top:12px">${esc(r.nombre)}</h2>
-  <p class="soft" style="margin-top:6px">${[r.grupos.map(x=>GRUPOS[x]).join(' y '),servir(r),conQue(r),CU[cuando(r)],TR[r.tarda],r.finde?'Solo fines de semana':'',TE[r.temporada],r.tupper?'Vale para tupper':'No vale para tupper',r.aguanta?'Aguanta 2 días en la nevera':'',r.congelable?'Se puede congelar':''].filter(Boolean).join(' · ')}</p><p class="soft">${salidas(r.id)}.</p>
-  ${r.congelado?`<p style="margin-top:6px"><b>En el congelador:</b> ${Motor.envTexto(r.envases)}</p>`:''}
+  <p class="soft" style="margin-top:6px">${[r.grupos.map(x=>GRUPOS[x]).join(' y '),servir(r),conQue(r),CU[cuando(r)],TR[r.tarda],r.soloCong?'Solo si hay en el congelador':'',r.finde?'Solo fines de semana':'',TE[r.temporada],r.tupper?'Vale para tupper':'No vale para tupper',r.aguanta?'Aguanta 2 días en la nevera':'',r.congelable?'Se puede congelar':''].filter(Boolean).join(' · ')}</p><p class="soft">${salidas(r.id)}.</p>
+  ${r.congelado?`<p style="margin-top:6px"><b>En el congelador:</b> ${Motor.envTexto(r.envases)}</p>`:r.soloCong?`<p style="margin-top:6px">${r.enLista?'Hay en el congelador.':'Ahora no hay en el congelador, así que no sale en el menú.'}</p>`:''}
   ${/^https?:\/\//.test(r.url)?`<p style="margin-top:10px"><a class="enlace" href="${esc(r.url)}" target="_blank" rel="noopener">${esVideo(r.url)?'Ver el vídeo':'Ver la receta en la web'}</a></p>`:''}
-  ${p?`<div class="row" style="margin-top:14px">${p.hecho?'<button data-x="deshacer">Marcar como no hecho</button>':`<button class="pri" data-x="otro">Elígeme otro</button><button data-x="cambiar">Lo elijo yo</button>${cong?`<button data-x="hecho" data-n="-2">Hecho, saco ${Motor.envTexto(Motor.saca(r.envases,pers)||[])}</button>`:p.sacado?'<button data-x="hecho" data-n="0">Hecho</button><button data-x="meter">Volver a meterlo en el congelador</button>':`<button data-x="hecho" data-n="${r.congelable&&pers>come?pers-come:0}">Hecho para ${pers}${r.congelable&&pers>come?`, congelo ${pers-come}`:''}</button>`}<button data-x="mover">Cambiar de día</button>`}<button data-x="fijar">${h.fijo?'Soltar':'Fijar este día'}</button>${falta?`<button data-x="pareja">Añadir un ${falta}</button>`:''}</div>`:''}
+  ${p?`<div class="row" style="margin-top:14px">${p.hecho?'<button data-x="deshacer">Marcar como no hecho</button>':`<button class="pri" data-x="otro">Elígeme otro</button><button data-x="cambiar">Lo elijo yo</button>${cong&&Motor.saca(r.envases,pers)?`<button data-x="hecho" data-n="-2">Hecho, saco ${Motor.envTexto(Motor.saca(r.envases,pers)||[])}</button>`:p.sacado?'<button data-x="hecho" data-n="0">Hecho</button><button data-x="meter">Volver a meterlo en el congelador</button>':`<button data-x="hecho" data-n="${r.congelable&&pers>come?pers-come:0}">Hecho para ${pers}${r.congelable&&pers>come?`, congelo ${pers-come}`:''}</button>`}<button data-x="mover">Cambiar de día</button>`}<button data-x="fijar">${h.fijo?'Soltar':'Fijar este día'}</button>${falta?`<button data-x="pareja">Añadir un ${falta}</button>`:''}</div>`:''}
   ${ops.length?`<div style="margin-top:14px"><b>¿Le pones algo?</b><div class="row" style="margin-top:6px">${[[raiz(id),i<5?`No, ${PL[b.plato].toLowerCase()}`:'No'],...ops.map(x=>[raiz(id)+'~'+x,Motor.con(x)[0]])].map(([v,t])=>`<button data-var="${esc(v)}" aria-pressed="${v===id}">${esc(t)}</button>`).join('')}</div></div>`:''}
   <section class="ficha">${!cant?'<h3>Ingredientes</h3>':`<div class="row sp"><h3>Ingredientes para</h3><div class="step"><button data-x="menos" aria-label="Una persona menos"${pers<2?' disabled':''}>−</button><b aria-live="polite" style="font-size:17px;white-space:nowrap">${pers} ${pers===1?'persona':'personas'}</b><button data-x="mas" aria-label="Una persona más"${pers>19?' disabled':''}>+</button></div></div>`}
   ${r.ingredientes.length?`${!cant?'':!r.raciones?'<p class="soft">No sé para cuántas personas es la receta original, así que las cantidades no cambian. Indícalo en Editar.</p>':pers!==r.raciones?`<p class="soft">Cantidades adaptadas. La receta original es para ${r.raciones}.</p>`:''}<ul class="ings">${r.ingredientes.map(g=>/:$/.test(g)?`<li class="sub">${esc(g)}</li>`:`<li>${esc(Motor.escala(g,f))}</li>`).join('')}</ul>`:'<p>Todavía no hay ingredientes. Añádelos con el botón Editar.</p>'}</section>
@@ -203,7 +206,7 @@ $('ver').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     case'otro':otro(i,k);break;case'cambiar':elegir(i,k);break;case'mover':mover(i);break;case'pareja':elegir(i,1);break;
     case'vaciar':devuelve(parte(s,i,k));if(k)s.platos[i].con={id:null};else{devuelve(s.platos[i]?.con);s.platos[i]=null;}ponSemana(s);$('ver').close();break;
     case'fijar':s.platos[i].fijo=!s.platos[i].fijo;ponSemana(s);ver(id,i,undefined,k);break;
-    case'hecho':{const n=+b.dataset.n,r=R(raiz(id)),sale=n<0?Motor.saca(r.envases,pers)||[]:[],entra=n>0?Motor.reparte(n):[];Object.assign(parte(s,i,k),{hecho:true,cong:n<0,sale,entra});if(n)ponReceta(conEnv(r,[...Motor.quita(r.envases,sale),...entra]));ponSemana(s);$('ver').close();toast(n>0?`Hecho. Al congelador: ${Motor.envTexto(entra)}. Si lo repartes de otra forma, cámbialo en Congelador.`:n<0?`Hecho. Sale del congelador: ${Motor.envTexto(sale)}.`:'Hecho.');break;}
+    case'hecho':{const n=+b.dataset.n,r=R(raiz(id)),sale=n<0?Motor.saca(r.envases,pers)||[]:[],entra=n>0?Motor.reparte(n):[];Object.assign(parte(s,i,k),{hecho:true,cong:n<0,sale,entra});if(n)ponReceta(conEnv(r,[...Motor.quita(r.envases,sale),...entra]));ponSemana(s);$('ver').close();toast(n>0?`Hecho. Al congelador: ${Motor.envTexto(entra)}. Si lo repartes de otra forma, cámbialo en Congelador.`:n<0?`Hecho. Sale del congelador: ${Motor.envTexto(sale)}.`:r.enLista?SIQUEDA:'Hecho.');break;}
     case'meter':ponFuera(clave(lunes),i,id);ver(id,i,undefined,k);break;
     case'deshacer':{const x=parte(s,i,k);devuelve(x);for(const c of['hecho','cong','sale','entra'])delete x[c];ponSemana(s);ver(id,i,undefined,k);break;}
     case'editar':{const v={id,i,pers,k};$('ver').close();edita(R(raiz(id)));editando.vuelve=v;break;}}});
@@ -218,10 +221,10 @@ document.querySelectorAll('[data-para]').forEach(d=>{const x=$(d.dataset.para);d
 function pintaPils(){document.querySelectorAll('[data-para]').forEach(d=>d.querySelectorAll('input').forEach(e=>e.checked=e.value===$(d.dataset.para).value));}
 // Lo elegido en cada apartado, a la vista sin abrirlo.
 function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id,l,no)=>$('r-'+id).textContent=l.filter(Boolean).join(' · ')||no;
-  pon('b-que',[r.grupos.map(g=>GRUPOS[g]).join(' y '),r.base],'');pon('b-cuando',[CU[cuando(r)],r.comida?PL[r.plato]:'',conQue(r),TE[r.temporada],r.finde?'Solo fines de semana':'',r.favorita?'Favorita':''],'');
+  pon('b-que',[r.grupos.map(g=>GRUPOS[g]).join(' y '),r.base],'');pon('b-cuando',[CU[cuando(r)],r.comida?PL[r.plato]:'',conQue(r),TE[r.temporada],r.finde?'Solo fines de semana':'',r.soloCong?'Solo si hay en el congelador':'',r.favorita?'Favorita':''],'');
   pon('b-guardar',[TR[r.tarda],r.tupper?'Vale para tupper':'No vale para tupper',r.aguanta?'Aguanta 2 días':'No aguanta 2 días',r.congelable?'Se puede congelar':'No se congela'],'');
   pon('b-receta',[n(r.ingredientes.length,'ingrediente','ingredientes'),n(r.pasos.length,'paso','pasos'),r.raciones?`Para ${r.raciones}`:''],'Sin rellenar');pon('b-mas',[r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.notas?'Con notas':''],'Sin rellenar');}
-const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['favorita','finde','aguanta','congelable','tupper'];
+const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['favorita','finde','soloCong','aguanta','congelable','tupper'];
 function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
   for(const k of TXT)$('e-'+k).value=Array.isArray(r[k])?r[k].join('\n'):r[k]||(k==='tarda'?'poco':k==='plato'?'unico':'');for(const k of SI)$('e-'+k).checked=k==='tupper'?r[k]!==false:!!r[k];$('e-cat').value=r.grupos[0]||'verduras';for(const k in GRUPOS)if($('eg-'+k))$('eg-'+k).checked=r.grupos.slice(1).includes(k);
   $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);$('ec-otros').innerHTML='';$('ec-otro').value='';(r.unicoCon||[]).filter(x=>!Motor.CON[x]).forEach(ponCon);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');muestra($('ed'));$('ed').scrollTop=0;}
