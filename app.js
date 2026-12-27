@@ -22,15 +22,20 @@ const {raiz}=Motor, R=id=>viva(D.recetas.get(id))||(String(id).includes('~')?Mot
 const lista=a=>a.length>1?a.slice(0,-1).join(', ')+' o '+a[a.length-1]:a[0]||'';
 const conQue=r=>r.comida&&r.plato!=='unico'&&r.unicoCon?.length?'Plato único con '+lista(r.unicoCon.map(x=>Motor.con(x)[0].toLowerCase())):'';
 // Al abrir un cuadro no se marca ningún botón. Tocar fuera equivale a cancelar.
-function muestra(d){d.showModal();d.focus();}
+// Con una ventana abierta, la página de detrás se queda fija (en el iPhone no basta con overflow:hidden) y al cerrarla vuelve a donde estaba.
+let fondo=null;
+function sujeta(){if(fondo!==null)return;fondo=scrollY;const h=document.documentElement;h.style.overflowY=innerWidth>h.clientWidth?'scroll':'';Object.assign(document.body.style,{position:'fixed',top:-fondo+'px',left:0,right:0});}
+function suelta(){if(fondo===null||document.querySelector('dialog[open]'))return;const y=fondo;fondo=null;document.documentElement.style.overflowY='';Object.assign(document.body.style,{position:'',top:'',left:'',right:''});scrollTo({top:y,behavior:'instant'});}
+function muestra(d){sujeta();d.showModal();d.focus({preventScroll:true});}
 document.querySelectorAll('dialog').forEach(d=>{const fuera=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};let empezo=false;
-  d.addEventListener('pointerdown',e=>empezo=fuera(e));d.addEventListener('click',e=>{if(!empezo||!fuera(e))return;empezo=false;if(d.id==='ed')$('ecan').click();else{d.returnValue='';d.close();}});});
+  d.addEventListener('pointerdown',e=>empezo=fuera(e));d.addEventListener('click',e=>{if(!empezo||!fuera(e))return;empezo=false;if(d.id==='ed'){if(!sinGuardar())$('ecan').click();}else{d.returnValue='';d.close();}});d.addEventListener('close',suelta);});
 let tt;function toast(t,ms=3500){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms);}
 
 function guarda(path,data,borrar){const [c,id]=path.split('/');Datos.pon(c,id,borrar?null:data);return Promise.resolve();}
 const limpia=r=>{const {id,enLista,...x}=r;return x;};
 const conEnv=(r,env)=>({...r,envases:[...env].sort((a,b)=>b-a),congelado:env.reduce((a,b)=>a+b,0)});
-const ponReceta=r=>{D.recetas.set(r.id,r);pinta();return guarda('recetas/'+r.id,limpia(r)).catch(()=>{});};
+// Primero se guarda y luego se pinta: un fallo al pintar no puede impedir que se guarde.
+const ponReceta=r=>{D.recetas.set(r.id,r);const g=guarda('recetas/'+r.id,limpia(r)).catch(()=>{});try{pinta();}catch(e){setTimeout(()=>{throw e;});}return g;};
 
 // Lista para marcar qué platos se hicieron. Devuelve {ids, otros} con lo marcado (otros: nombres que no son del recetario), vacíos si no se guarda nada, o null si se cierra.
 async function pregunta(titulo,nota,boton,ids,marcados){const d=$('mem');$('memt').textContent=titulo;$('memn').textContent=nota;$('memsi').textContent=boton;
@@ -230,7 +235,7 @@ $('e-cat').innerHTML=Object.entries(GRUPOS).map(([k,v])=>`<option value="${k}">$
 $('e-grupos').innerHTML=Object.entries(GRUPOS).filter(([k])=>k!=='otros'&&k!=='salsas').map(([k,v])=>`<label class="pil"><input type="checkbox" id="eg-${k}">${v}</label>`).join('');
 const conOtros=()=>[...document.querySelectorAll('#ec-otros input')];
 // Cada lista de opciones se ve como botones; el select oculto guarda el valor.
-document.querySelectorAll('[data-para]').forEach(d=>{const x=$(d.dataset.para);d.innerHTML=[...x.options].map(o=>`<label class="pil"><input type="radio" name="p-${x.id}" value="${o.value}">${o.text}</label>`).join('');d.onchange=e=>{x.value=e.target.value;verCon();resumen();};});
+document.querySelectorAll('[data-para]').forEach(d=>{const x=$(d.dataset.para);d.innerHTML=[...x.options].map(o=>`<label class="pil"><input type="radio" name="p-${x.id}" value="${o.value}">${o.text}</label>`).join('');d.onchange=e=>{x.value=e.target.value;verCon();cambia();};});
 function pintaPils(){document.querySelectorAll('[data-para]').forEach(d=>d.querySelectorAll('input').forEach(e=>e.checked=e.value===$(d.dataset.para).value));}
 // Lo elegido en cada apartado, a la vista sin abrirlo.
 function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id,l,no)=>$('r-'+id).textContent=l.filter(Boolean).join(' · ')||no;
@@ -238,13 +243,33 @@ function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id
   pon('b-guardar',[TR[r.tarda],r.tupper?'Tupper':'Sin tupper',r.comida&&r.frio?'En frío':'',r.aguanta?'2 días':'',r.congelable?'Se congela':''],'');
   pon('b-receta',[n(r.ingredientes.length,'ingrediente','ingredientes'),n(r.pasos.length,'paso','pasos'),r.raciones?`Para ${r.raciones}`:''],'Sin rellenar');pon('b-mas',[r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.notas?'Con notas':''],'Sin rellenar');}
 const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['favorita','finde','soloCong','aguanta','congelable','tupper','frio'];
-function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
+function edita(r,borr=null){editando={id:r?.id||null,borr,cambiado:false};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
   for(const k of TXT)$('e-'+k).value=Array.isArray(r[k])?r[k].join('\n'):r[k]||(k==='tarda'?'poco':k==='plato'?'unico':'');for(const k of SI)$('e-'+k).checked=k==='tupper'?r[k]!==false:k==='frio'?Motor.esFrio(r):!!r[k];$('e-cat').value=r.grupos[0]||'verduras';for(const k in GRUPOS)if($('eg-'+k))$('eg-'+k).checked=r.grupos.slice(1).includes(k);
-  $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);$('ec-otros').innerHTML='';$('ec-otro').value='';(r.unicoCon||[]).filter(x=>!Motor.CON[x]).forEach(ponCon);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');muestra($('ed'));$('ed').scrollTop=0;}
+  $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);$('ec-otros').innerHTML='';$('ec-otro').value='';(r.unicoCon||[]).filter(x=>!Motor.CON[x]).forEach(ponCon);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');$('erec').hidden=true;muestra($('ed'));encaja();$('ed').scrollTop=0;if(borr!==null)apuntaBorr();}
+// Lo escrito a medias se conserva en este móvil hasta guardar o cancelar. Si la app se cierra, al abrirla vuelve el editor tal como estaba.
+const BORR='recetas-app-editando';
+function apuntaBorr(){try{localStorage.setItem(BORR,JSON.stringify({id:editando.id,nueva:editando.borr!==null,r:leeForm()}));}catch{}}
+function olvidaBorr(){try{localStorage.removeItem(BORR);}catch{}}
+function cambia(){editando.cambiado=true;$('eerr').textContent='';resumen();apuntaBorr();crece();}
+function recupera(){let b;try{b=JSON.parse(localStorage.getItem(BORR));}catch{}if(!b?.r||document.querySelector('dialog[open]'))return;
+  const r=Motor.normal(b.r);if(b.nueva){borradores.push(r);pinta();edita(r,borradores.length-1);}else edita(D.recetas.has(b.id)?{...r,id:b.id}:r);
+  editando.cambiado=true;apuntaBorr();$('erec').hidden=false;$('b-receta').open=true;crece();}
+// Con cambios, tocar fuera no cierra el editor: avisa.
+function sinGuardar(){if(!editando?.cambiado)return false;$('eerr').textContent='Tienes cambios sin guardar. Pulsa Guardar o Cancelar.';return true;}
+$('ed').addEventListener('cancel',e=>{if(sinGuardar())e.preventDefault();});
+// Los cuadros de texto crecen con lo escrito, para que no haya un desplazamiento dentro de otro.
+function crece(){const y=$('ed').scrollTop;for(const k of['e-ingredientes','e-pasos']){const t=$(k);if(!t.offsetParent)continue;t.style.height='auto';t.style.height=t.scrollHeight+3+'px';}$('ed').scrollTop=y;}
+$('b-receta').addEventListener('toggle',crece);
+// Con el teclado abierto, el editor ocupa solo lo que queda a la vista, así Guardar nunca queda debajo.
+function encaja(){const d=$('ed'),v=window.visualViewport;if(!v||!d.open)return;const t=v.scale<1.05&&innerHeight-v.height>120;Object.assign(d.style,t?{top:v.offsetTop+6+'px',bottom:'auto',marginTop:0,maxHeight:v.height-12+'px'}:{top:'',bottom:'',marginTop:'',maxHeight:''});}
+window.visualViewport?.addEventListener('scroll',encaja);
+window.visualViewport?.addEventListener('resize',()=>{encaja();const a=document.activeElement;if($('ed').open&&$('ed').contains(a)&&a.matches('input,textarea')&&a.offsetHeight<$('ed').clientHeight/2)a.scrollIntoView({block:'nearest'});});
+// Al cerrarse el teclado, el iPhone puede dejar la pantalla corrida y los toques caen en otro sitio: se recoloca.
+$('ed').addEventListener('focusout',()=>setTimeout(()=>{if(fondo===null||document.activeElement?.matches('input,textarea,select'))return;scrollTo(0,0);encaja();},150));
 // "Otra cosa": lo que se escribe pasa a ser un botón más, ya marcado. Si es uno de los de la lista, marca ese.
 function pilCon(t){$('ec-otros').insertAdjacentHTML('beforeend',`<label class="pil"><input type="checkbox" value="${esc(t)}" checked>${esc(t)}</label>`);}
 function ponCon(t){const y=conOtros().find(e=>plano(e.value)===plano(t));if(y)y.checked=true;else pilCon(t[0].toUpperCase()+t.slice(1));}
-function masCon(){const [t]=Motor.limpiaCon([$('ec-otro').value]);$('ec-otro').value='';if(!t)return;if(Motor.CON[t])$('ec-'+t).checked=true;else ponCon(t);resumen();}
+function masCon(){const [t]=Motor.limpiaCon([$('ec-otro').value]);$('ec-otro').value='';if(!t)return;if(Motor.CON[t])$('ec-'+t).checked=true;else ponCon(t);cambia();}
 $('ec-mas').onclick=()=>{masCon();$('ec-otro').focus();};$('ec-otro').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();masCon();}};
 function verCon(){$('l-frio').hidden=$('l-plato').hidden=!deCuando($('e-cuando').value).comida;$('l-con').hidden=$('l-plato').hidden||$('e-plato').value==='unico';}
 function leeForm(){const c=$('e-cat').value,o={grupos:[c,...Object.keys(GRUPOS).filter(k=>k!==c&&$('eg-'+k)?.checked)]};for(const k of TXT)o[k]=$('e-'+k).value;for(const k of SI)o[k]=$('e-'+k).checked;Object.assign(o,deCuando($('e-cuando').value));
@@ -252,10 +277,10 @@ function leeForm(){const c=$('e-cat').value,o={grupos:[c,...Object.keys(GRUPOS).
 $('ef').onsubmit=e=>{e.preventDefault();const r=leeForm();if(!r.nombre){$('eerr').textContent='Ponle un nombre.';return;}
   if(!editando.id&&recetas().some(x=>plano(x.nombre)===plano(r.nombre))){$('eerr').textContent='Ya tienes una receta con ese nombre. Cámbialo para guardar esta aparte.';return;}
   r.id=editando.id||'r-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);if(editando.borr!==null)borradores.splice(editando.borr,1);
-  ponReceta(r).then(()=>toast('Receta guardada.'));const v=editando.vuelve,al=editando.alGuardar;$('ed').close();if(v)ver(v.id,v.i,v.pers,v.k);al?.(r);};
-$('ef').oninput=resumen;
+  ponReceta(r).then(()=>toast('Receta guardada.'));olvidaBorr();const v=editando.vuelve,al=editando.alGuardar;$('ed').close();if(v)ver(v.id,v.i,v.pers,v.k);al?.(r);};
+$('ef').oninput=cambia;
 $('ecan').onclick=()=>{const v=editando.vuelve;$('ed').close();if(v)ver(v.id,v.i,v.pers,v.k);};
-$('ed').addEventListener('close',()=>editando=null);
+$('ed').addEventListener('close',()=>{editando=null;olvidaBorr();});
 $('edel').onclick=()=>{if($('edel').textContent==='Borrar receta'){$('edel').textContent='Sí, borrarla del todo';return;}const id=editando.id;D.recetas.delete(id);guarda('recetas/'+id,null,true).then(()=>toast('Receta borrada.')).catch(()=>{});$('ed').close();pinta();};
 
 // Añadir desde una web o un texto
@@ -275,7 +300,7 @@ $('leer').onclick=async()=>{const url=$('aurl').value.trim(),txt=$('atxt').value
     r=Motor.normal({...Lector.clasifica({...r,ingredientes:r.ingredientes||[],pasos:r.pasos||[]}),url});
     borradores.push(r);vaciaForm();di(r.ingredientes.length?'Lista para revisar. Comprueba el tipo de plato, si es primero, segundo o único, y el tiempo.':'He guardado el texto, pero no reconozco los ingredientes. Complétalos a mano.');
     if(txt&&!r.ingredientes.length)r.notas=txt.slice(0,1000);
-    pinta();edita(r,borradores.length-1);
+    pinta();if(!$('ed').open)edita(r,borradores.length-1); // Si mientras tanto se ha abierto otra receta, no se pisa: queda en la lista de abajo.
   }catch(e){di({'sin-receta':'Esa web no trae la receta en un formato que se pueda leer. Copia su texto y pégalo aquí.','no-abre':'Esa web no deja abrirla. Copia el texto de la receta y pégalo aquí.',tarda:'Está tardando demasiado. Copia el texto de la receta y pégalo aquí.',clave:'La clave ya no sirve. Vuelve a conectar este móvil.'}[e?.code]||'No hay conexión. Inténtalo otra vez.',1);}
   $('leer').disabled=false;};
 $('luego').onclick=()=>{const u=$('aurl').value.trim();if(!/^https?:\/\/\S+$/.test(u))return di('Pega antes un enlace.',1);const id='p-'+Date.now().toString(36),x={url:u};D.pendientes.set(id,x);guarda('pendientes/'+id,x);toast('Enlace guardado.');$('aurl').value='';di('');verIG();recuerda();pinta();};
@@ -380,9 +405,10 @@ function recuerda(){try{localStorage.setItem('recetas-app-borrador',JSON.stringi
 try{const b=JSON.parse(localStorage.getItem('recetas-app-borrador'));if(b){$('aurl').value=b.u;$('atxt').value=b.t;verIG();}}catch{}
 
 // Conexión de este móvil
+let recuperado=false;
 function abre(){$('conectar').hidden=true;$('nav').hidden=false;$('pie').hidden=false;
   Datos.escucha(d=>{D.recetas=new Map(Object.entries(d.recetas).map(([id,x])=>[id,{...Motor.normal(x),id}]));D.menus=new Map(Object.entries(d.menus));D.pendientes=new Map(Object.entries(d.pendientes));D.congelador=new Map(Object.entries(d.congelador||{}));D.ajustes=d.ajustes.general||{};
-    listo=true;if(document.activeElement?.dataset?.tiempo!==undefined)setTimeout(pinta,300);else pinta();},
+    listo=true;if(document.activeElement?.dataset?.tiempo!==undefined)setTimeout(pinta,300);else pinta();if(!recuperado){recuperado=true;recupera();}},
   e=>{$('sync').textContent=e==='clave'?'La clave ha caducado o no sirve. Desconecta este móvil y vuelve a conectarlo.':e==='no'?'No encuentro el repositorio de datos.':e?(Datos.pendientes()?'Sin conexión. Los cambios se guardarán al volver.':'Sin conexión.'):'Guardado y compartido.';$('sync').className=e==='clave'||e==='no'?'err':'soft';if(e&&!listo)$('estado').textContent=$('sync').textContent;});}
 function pide(){$('estado').hidden=true;$('conectar').hidden=false;$('nav').hidden=true;$('pie').hidden=true;for(const t of['menu','recetas','congelador','anadir'])$('s-'+t).hidden=true;}
 async function conecta(repo,clave){$('cest').className='soft';$('cest').textContent='Conectando…';try{await Datos.conecta(repo,clave);$('cclave').value='';$('cest').textContent='';abre();return true;}catch(e){pide();$('cest').className='err';$('cest').textContent={clave:'Esa clave no sirve. Revisa que esté completa.',no:'No encuentro ese repositorio con esta clave. Revisa el nombre y que la clave tenga permiso para él.'}[e?.code]||'No hay conexión. Inténtalo otra vez.';}}
