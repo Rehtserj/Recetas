@@ -32,7 +32,7 @@ const Motor = (() => {
       if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
       if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
-      const w=ctx.recientes&&ctx.recientes[r._r]; c+=costeMemoria(w);
+      c+=costeMemoria(ctx.recientes?.[r._r],r.favorita); if(cerca(r,i,ctx)) c+=1500;
       for(let j=0;j<i;j++){ const s=m[j]; if(!s) continue;
         if(s._r===r._r) c+=1300;
         else if(s._b&&s._b===r._b) c+=i-j===5?200:(i<5)===(j<5)?40:18;
@@ -50,7 +50,13 @@ const Motor = (() => {
   // la que nunca ha salido cuenta como si llevara esperando más que todo el historial.
   function memoria(recetas,menus){ const h=menus.reduce((a,[n])=>Math.max(a,n),0), o={}; if(!h) return o; for(const r of recetas) o[r.id]=h+5; for(const [n,ids] of menus) for(const y of ids){ const x=raiz(y); if(x in o) o[x]=Math.min(o[x],n); } return o; }
   // Recién servido cuesta mucho; cuanto más tiempo lleva sin salir, más se favorece.
-  const costeMemoria = w => w?110*Math.exp(-(w-1)/3)-2*Math.min(w,30):0;
+  // Una favorita se recupera antes y además lleva ventaja: así sale cada 3 o 4 semanas, más que el resto. Su límite es "cerca".
+  const VENTAJA = 25;
+  const costeMemoria = (w,fav) => fav?(w?45*Math.exp(-(w-2)/1.5):0)-VENTAJA-2*Math.min(w||0,30):w?110*Math.exp(-(w-1)/3)-2*Math.min(w,30):0;
+  // Una favorita, nunca en menos de 14 días. l: [[semanas de distancia, con signo, [[id, día 0-4 o null si no se sabe]]]]. Da a cada receta los días de esta semana que quedan demasiado cerca.
+  function cercanas(l){ const o={}; for(const [n,ps] of l) if(Math.abs(n)<3) for(const [id,dia] of ps) for(let d=0;d<5;d++)
+    if((dia===null?[0,1,2,3,4]:[dia]).some(x=>Math.abs(7*n+x-d)<14)) (o[raiz(id)]=o[raiz(id)]||[])[d]=true; return o; }
+  const cerca = (r,i,ctx) => !!r.favorita&&!!ctx.cercanas?.[raiz(r.id)]?.[i%5];
   // Palabras por las que se reconoce cada categoría.
   const hay=(t,l)=>l.find(w=>new RegExp('(^|[^a-z])'+w+'(s|es)?([^a-z]|$)').test(t));
   const CL={legumbres:['lenteja','garbanzo','alubia','judia blanca','judion','frijol','guisante','soja texturizada','hummus','faba','fabada','haba'],pescado:['pescado','salmon','merluza','bacalao','atun','bonito','lubina','dorada','sardina','boqueron','gamba','langostino','calamar','sepia','pulpo','mejillon','trucha','caballa','rape','almeja'],
@@ -84,7 +90,7 @@ const Motor = (() => {
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
     if((r._m&main._m)&2) c+=40;
     for(const o of otros){ if(o._r===r._r) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
-    const w=ctx.recientes&&ctx.recientes[r._r]; c+=costeMemoria(w)*.6;
+    c+=costeMemoria(ctx.recientes?.[r._r],r.favorita)*.6; if(cerca(r,i,ctx)) c+=1500;
     return c;
   }
   // El plato no encaja con el tiempo de ese día o con cocinar el domingo.
@@ -174,6 +180,7 @@ const Motor = (() => {
       const t=pareja(r,i), a=id.get(cons[i]);
       for(const x of [r,a]) if(x&&sinTupper(x,i,ctx)) out.push(`${d}: ${x.nombre} no vale para tupper.`);
       for(const x of [r,a]) if(x&&pezNo(x,i,ctx)) out.push(`${d}, ${q}: ${x.nombre} lleva pescado y ese día no queréis.`);
+      for(const x of [r,a]) if(x&&cerca(x,i,ctx)) out.push(`${d}, ${q}: ${x.nombre} es de vuestros favoritos, pero lo tenéis también a menos de dos semanas.`);
       for(const x of [r,a]) if(x&&!deTemporada(x,ctx)) out.push(`${d}, ${q}: ${x.nombre} es de ${x.temporada}.`);
       if(t&&!a&&cons[i]!==false) out.push(`${d}, ${q}: ${r.nombre} necesita un ${t} y no hay ninguno que encaje.`);
       if(a){ if(pegaTiempo(a,i,ctx)) out.push(`${d}, ${q}: ${a.nombre} tarda mucho y ese día tienes poco tiempo.`);
@@ -192,7 +199,7 @@ const Motor = (() => {
   function envTexto(env){ const c={}; env.forEach(x=>c[x]=(c[x]||0)+1); const t=Object.keys(c).sort((a,b)=>b-a).map((k,i)=>`${c[k]} ${i?'':c[k]===1?'envase ':'envases '}de ${k}`); return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]||''; }
   function normal(r){ const a=v=>(Array.isArray(v)?v:String(v||'').split('\n')).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
     let g=a(r.grupos).map(plano).filter(x=>x in GRUPOS); g=[...new Set(g)]; if(!g.length) g=['otros'];
-    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
+    const min=+r.minutos||0, w=String(r.url||'').trim(), u=/^[\w-]+(\.[\w-]+)+(\/|$)/.test(w)?'https://'+w:w, env=(Array.isArray(r.envases)?r.envases.map(x=>Math.round(+x)).filter(x=>x>0&&x<=20):reparte(Math.max(0,Math.round(+r.congelado)||0))).slice(0,60).sort((a,b)=>b-a); const o={nombre:String(r.nombre||'').trim().slice(0,120),grupos:g,comida:!!r.comida,cena:!!r.cena,finde:!!r.finde,favorita:!!r.favorita,unicoCon:limpiaCon(r.unicoCon),temporada:['verano','invierno'].includes(r.temporada)?r.temporada:'',plato:['unico','primero','segundo'].includes(r.plato)?r.plato:'unico',base:String(r.base||'').trim().slice(0,60),tarda:r.tarda==='poco'||r.tarda==='mucho'?r.tarda:min>0&&min<=25?'poco':'mucho',aguanta:!!r.aguanta,tupper:r.tupper!==false,congelable:!!r.congelable,raciones:Math.max(0,Math.min(20,Math.round(+r.raciones)||0)),envases:env,congelado:suma(env),ingredientes:a(r.ingredientes),pasos:a(r.pasos),notas:String(r.notas||'').trim().slice(0,1000),url:/^https?:\/\//.test(u)?u:''};
     return o; }
   const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
   const num=v=>{ if(v>=20) return String(Math.round(v)); const e=Math.floor(v+.02), f=Object.keys(FR).find(k=>Math.abs(FR[k]-(v-e))<.03);
@@ -213,6 +220,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,limpiaCon,CL,hay,raiz,variante,variantes,temporada,memoria,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,limpiaCon,CL,hay,raiz,variante,variantes,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

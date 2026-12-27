@@ -51,7 +51,10 @@ const partes=p=>p?[p,p.con].filter(x=>x&&x.id):[], idsDe=s=>s.platos.map(p=>p?.i
 function contexto(s){const k0=clave(lunes),men=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.max(1,Math.round(Math.abs(new Date(k)-new Date(k0))/6048e5)),m.memo||[...(m.antes||[]),...m.platos.flatMap(partes).map(x=>x.id)]]);
   // antes: lo que ya se hizo de un menú de esta misma semana que luego se rehízo.
   if(s.antes.length)men.push([1,s.antes]);
-  return{tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,congelados:s.congelados,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
+  // Lo mismo, pero con el día exacto, para que una favorita no salga en menos de dos semanas. De lo hecho antes de rehacer una semana no se sabe el día.
+  const cer=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.round((new Date(k)-new Date(k0))/6048e5),[...(m.antes||[]).map(x=>[x,null]),...m.platos.flatMap((p,i)=>partes(p).map(x=>[x.id,i%5]))].filter(([x])=>!m.memo||m.memo.includes(x))]);
+  if(s.antes.length)cer.push([0,s.antes.map(x=>[x,null])]);
+  return{cercanas:Motor.cercanas(cer),tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,congelados:s.congelados,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
 // memo: ids que se hicieron de verdad esa semana, según lo que se contesta al hacer el menú siguiente. Sin memo, la semana está sin confirmar.
 // Semanas (su lunes) en las que se ha hecho una receta, de la más reciente a la más antigua.
 const veces=id=>[...D.menus].filter(([k,m])=>{const es=x=>raiz(x)===raiz(id);return m?.memo?m.memo.some(es):m?.antes?.some(es)||m?.platos?.some(p=>partes(p).some(x=>es(x.id)&&x.hecho));}).map(([k])=>k).sort().reverse();
@@ -102,14 +105,15 @@ function pintaMenu(){const s=semana(),fin=mas(lunes,4),f=(d,o)=>d.toLocaleDateSt
   $('copia').onclick=()=>{const t=con.map(x=>x.r.nombre+(x.r.raciones?', para '+para(s,x.i,x.p):'')+'\n'+x.r.ingredientes.map(g=>'- '+Motor.escala(g,x.r.raciones?para(s,x.i,x.p)/x.r.raciones:1)).join('\n')).concat(sin.length?['Sin ingredientes apuntados: '+sin.map(x=>x.r.nombre).join(', ')]:[]).join('\n\n');navigator.clipboard.writeText(t).then(()=>toast('Lista copiada.'),()=>toast('No se ha podido copiar.'));};
 }
 let ver1='todas';
-const TIPOS={todas:'Todas',comida:'Comidas',cena:'Cenas',finde:'Fin de semana',nunca:'Sin hacer'};
+const COR='<svg class="cor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.5a5 5 0 0 1 9.5-2.2 5 5 0 0 1 9.5 2.2c0 3.5-2.5 7-9.5 12z"/></svg>';
+const TIPOS={todas:'Todas',favorita:'Favoritas',comida:'Comidas',cena:'Cenas',finde:'Fin de semana',nunca:'Sin hacer'};
 function pintaRecetas(){const b=plano($('busca').value);
   $('tipos').innerHTML=Object.entries(TIPOS).map(([k,v])=>`<button data-tipo="${k}" aria-pressed="${k===ver1}">${v}</button>`).join('');
   const l=recetas().filter(r=>(ver1==='todas'||(ver1==='nunca'?cuando(r)!=='no'&&!veces(r.id).length:r[ver1]))&&(!b||plano([r.nombre,r.base,...r.ingredientes].join(' ')).includes(b)));
   $('nrec').textContent=l.length===D.recetas.size?`${l.length} recetas`:`${l.length} de ${D.recetas.size} recetas`;
   const gs=Object.keys(GRUPOS).map(g=>[g,l.filter(r=>r.grupos[0]===g)]).filter(x=>x[1].length);
   $('indice').innerHTML=gs.length>1?gs.map(([g,x])=>`<button data-ir="${g}" style="--c:${COL[g]}">${GRUPOS[g]} <span>${x.length}</span></button>`).join(''):'';
-  $('recs').innerHTML=gs.map(([g,x])=>`<section class="cat" id="cat-${g}"><h3 style="--c:${COL[g]}">${GRUPOS[g]}${dib(g)}</h3><ul>${x.map(r=>`<li><button data-receta="${esc(r.id)}"><b>${esc(r.nombre)}</b><span class="soft">${[servir(r),conQue(r),cuando(r)==='no'?'':CU[cuando(r)],TR[r.tarda],r.finde?'Solo fin de semana':'',TE[r.temporada],r.congelado?`Congelado: ${Motor.envTexto(r.envases)}`:'',r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.ingredientes.length?'':'Falta la receta'].filter(Boolean).join(' · ')}</span></button></li>`).join('')}</ul></section>`).join('')||`<p class="empty">${ver1==='nunca'&&!b?'Ya habéis hecho todas las recetas.':ver1==='finde'&&!b?'Todavía no has marcado ninguna receta así. Se marca con el botón Editar de cada receta.':'Ninguna receta coincide.'}</p>`;}
+  $('recs').innerHTML=gs.map(([g,x])=>`<section class="cat" id="cat-${g}"><h3 style="--c:${COL[g]}">${GRUPOS[g]}${dib(g)}</h3><ul>${x.map(r=>`<li><button data-receta="${esc(r.id)}"><b>${esc(r.nombre)}${r.favorita?` ${COR}<span class="sr">Favorita</span>`:''}</b><span class="soft">${[servir(r),conQue(r),cuando(r)==='no'?'':CU[cuando(r)],TR[r.tarda],r.finde?'Solo fin de semana':'',TE[r.temporada],r.congelado?`Congelado: ${Motor.envTexto(r.envases)}`:'',r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.ingredientes.length?'':'Falta la receta'].filter(Boolean).join(' · ')}</span></button></li>`).join('')}</ul></section>`).join('')||`<p class="empty">${ver1==='nunca'&&!b?'Ya habéis hecho todas las recetas.':ver1==='favorita'&&!b?'Todavía no has marcado ninguna favorita. Abre una receta y toca el corazón.':ver1==='finde'&&!b?'Todavía no has marcado ninguna receta así. Se marca con el botón Editar de cada receta.':'Ninguna receta coincide.'}</p>`;}
 // Registro aparte de los platos: paq son los paquetes con lo que lleva cada uno, [3,2]; sin paquetes y con duda, no se sabe cuánto hay.
 const TC={carne:'Carne',pescado:'Pescado',otros:'Otros'};
 const paqTexto=c=>c.paq.length?c.paq.map(n=>c.unidad==='g'?n+' g':n).join(' + '):c.duda?'Sin apuntar cuánto':'No queda';
@@ -140,6 +144,7 @@ function ver(id,i=null,pers,k=0){const s=semana(),h=i!==null?s.platos[i]:null,p=
   d.innerHTML=`<div class="row sp">${h?`<b>${i<5?'Comida':'Cena'} del ${DIAS[i%5].toLowerCase()}</b>`:'<span></span>'}<span class="row"><button data-x="editar">Editar</button><button data-x="cerrar">Cerrar</button></span></div>
   ${ls.length>1?`<div class="row" style="margin:6px 0 14px">${ls.map(([x,n])=>`<button data-k="${n}" aria-pressed="${n===k}">${R(x.id).plato==='segundo'?'Segundo':'Primero'}: ${esc(R(x.id).nombre)}</button>`).join('')}</div>`:''}
   <h2 style="margin-top:12px">${esc(r.nombre)}</h2>
+  <button class="fav" data-x="favorita" aria-pressed="${!!b.favorita}">${COR}${b.favorita?'Favorita':'Marcar como favorita'}</button>
   <p class="soft" style="margin-top:6px">${[r.grupos.map(x=>GRUPOS[x]).join(' y '),servir(r),conQue(r),CU[cuando(r)],TR[r.tarda],r.finde?'Solo fines de semana':'',TE[r.temporada],r.tupper?'Vale para tupper':'No vale para tupper',r.aguanta?'Aguanta 2 días en la nevera':'',r.congelable?'Se puede congelar':''].filter(Boolean).join(' · ')}</p><p class="soft">${salidas(r.id)}.</p>
   ${r.congelado?`<p style="margin-top:6px"><b>En el congelador:</b> ${Motor.envTexto(r.envases)}</p>`:''}
   ${/^https?:\/\//.test(r.url)?`<p style="margin-top:10px"><a class="enlace" href="${esc(r.url)}" target="_blank" rel="noopener">${esVideo(r.url)?'Ver el vídeo':'Ver la receta en la web'}</a></p>`:''}
@@ -179,6 +184,7 @@ $('ver').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.var){if(b.dataset.var!==id){pon(i,0,b.dataset.var,true);ver(b.dataset.var,i,undefined,0);}return;}
   if(b.dataset.k){const n=+b.dataset.k;ver(parte(s,i,n).id,i,undefined,n);return;}
   switch(b.dataset.x){case'menos':raciones(-1);break;case'mas':raciones(1);break;case'cerrar':$('ver').close();break;
+    case'favorita':{const r=R(raiz(id)),v=!r.favorita;ponReceta({...r,favorita:v});ver(id,i,pers,k);$('ver').querySelector('.fav').focus();toast(v?'Favorita. Saldrá más a menudo en los próximos menús.':'Ya no es favorita.');break;}
     case'otro':otro(i,k);break;case'cambiar':elegir(i,k);break;case'mover':mover(i);break;case'pareja':elegir(i,1);break;
     case'vaciar':devuelve(parte(s,i,k));if(k)s.platos[i].con={id:null};else{devuelve(s.platos[i]?.con);s.platos[i]=null;}ponSemana(s);$('ver').close();break;
     case'fijar':s.platos[i].fijo=!s.platos[i].fijo;ponSemana(s);ver(id,i,undefined,k);break;
@@ -196,10 +202,10 @@ document.querySelectorAll('[data-para]').forEach(d=>{const x=$(d.dataset.para);d
 function pintaPils(){document.querySelectorAll('[data-para]').forEach(d=>d.querySelectorAll('input').forEach(e=>e.checked=e.value===$(d.dataset.para).value));}
 // Lo elegido en cada apartado, a la vista sin abrirlo.
 function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id,l,no)=>$('r-'+id).textContent=l.filter(Boolean).join(' · ')||no;
-  pon('b-que',[r.grupos.map(g=>GRUPOS[g]).join(' y '),r.base],'');pon('b-cuando',[CU[cuando(r)],r.comida?PL[r.plato]:'',conQue(r),TE[r.temporada],r.finde?'Solo fines de semana':''],'');
+  pon('b-que',[r.grupos.map(g=>GRUPOS[g]).join(' y '),r.base],'');pon('b-cuando',[CU[cuando(r)],r.comida?PL[r.plato]:'',conQue(r),TE[r.temporada],r.finde?'Solo fines de semana':'',r.favorita?'Favorita':''],'');
   pon('b-guardar',[TR[r.tarda],r.tupper?'Vale para tupper':'No vale para tupper',r.aguanta?'Aguanta 2 días':'No aguanta 2 días',r.congelable?'Se puede congelar':'No se congela'],'');
   pon('b-receta',[n(r.ingredientes.length,'ingrediente','ingredientes'),n(r.pasos.length,'paso','pasos'),r.raciones?`Para ${r.raciones}`:''],'Sin rellenar');pon('b-mas',[r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.notas?'Con notas':''],'Sin rellenar');}
-const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['finde','aguanta','congelable','tupper'];
+const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['favorita','finde','aguanta','congelable','tupper'];
 function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
   for(const k of TXT)$('e-'+k).value=Array.isArray(r[k])?r[k].join('\n'):r[k]||(k==='tarda'?'poco':k==='plato'?'unico':'');for(const k of SI)$('e-'+k).checked=k==='tupper'?r[k]!==false:!!r[k];$('e-cat').value=r.grupos[0]||'verduras';for(const k in GRUPOS)if($('eg-'+k))$('eg-'+k).checked=r.grupos.slice(1).includes(k);
   $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);$('ec-otros').innerHTML='';$('ec-otro').value='';(r.unicoCon||[]).filter(x=>!Motor.CON[x]).forEach(pilCon);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');muestra($('ed'));$('ed').scrollTop=0;}
