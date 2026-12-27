@@ -212,9 +212,7 @@ function devuelve(p){const r=p?.hecho&&R(raiz(p.id));if(r&&(p.sale?.length||p.en
 // Editor
 $('e-cat').innerHTML=Object.entries(GRUPOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 $('e-grupos').innerHTML=Object.entries(GRUPOS).filter(([k])=>k!=='otros'&&k!=='salsas').map(([k,v])=>`<label class="pil"><input type="checkbox" id="eg-${k}">${v}</label>`).join('');
-// Con qué pasa a plato único: a un primero se le ofrecen los de Motor.CON y a un segundo, estos. Lo demás se escribe en "Otra cosa".
-$('ec-gua').innerHTML=['Patatas','Arroz','Verduras','Ensalada'].map(x=>`<label class="pil"><input type="checkbox" value="${x}">${x}</label>`).join('');
-const conOtros=()=>[...document.querySelectorAll('#ec-gua input,#ec-otros input')];
+const conOtros=()=>[...document.querySelectorAll('#ec-otros input')];
 // Cada lista de opciones se ve como botones; el select oculto guarda el valor.
 document.querySelectorAll('[data-para]').forEach(d=>{const x=$(d.dataset.para);d.innerHTML=[...x.options].map(o=>`<label class="pil"><input type="radio" name="p-${x.id}" value="${o.value}">${o.text}</label>`).join('');d.onchange=e=>{x.value=e.target.value;verCon();resumen();};});
 function pintaPils(){document.querySelectorAll('[data-para]').forEach(d=>d.querySelectorAll('input').forEach(e=>e.checked=e.value===$(d.dataset.para).value));}
@@ -226,14 +224,13 @@ function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id
 const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['favorita','finde','aguanta','congelable','tupper'];
 function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
   for(const k of TXT)$('e-'+k).value=Array.isArray(r[k])?r[k].join('\n'):r[k]||(k==='tarda'?'poco':k==='plato'?'unico':'');for(const k of SI)$('e-'+k).checked=k==='tupper'?r[k]!==false:!!r[k];$('e-cat').value=r.grupos[0]||'verduras';for(const k in GRUPOS)if($('eg-'+k))$('eg-'+k).checked=r.grupos.slice(1).includes(k);
-  $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);$('ec-otros').innerHTML='';$('ec-otro').value='';conOtros().forEach(e=>e.checked=false);(r.unicoCon||[]).filter(x=>!Motor.CON[x]).forEach(ponCon);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');muestra($('ed'));$('ed').scrollTop=0;}
+  $('e-cuando').value=cuando(r);for(const x in Motor.CON)$('ec-'+x).checked=!!r.unicoCon?.includes(x);$('ec-otros').innerHTML='';$('ec-otro').value='';(r.unicoCon||[]).filter(x=>!Motor.CON[x]).forEach(ponCon);verCon();$('etit').textContent=editando.id?'Editar receta':borr!==null?'Revisar receta':'Nueva receta';$('edel').hidden=!editando.id;$('edel').textContent='Borrar receta';$('eerr').textContent='';pintaPils();resumen();document.querySelectorAll('.bl').forEach(b=>b.open=!editando.id&&b.id==='b-que');muestra($('ed'));$('ed').scrollTop=0;}
 // "Otra cosa": lo que se escribe pasa a ser un botón más, ya marcado. Si es uno de los de la lista, marca ese.
 function pilCon(t){$('ec-otros').insertAdjacentHTML('beforeend',`<label class="pil"><input type="checkbox" value="${esc(t)}" checked>${esc(t)}</label>`);}
 function ponCon(t){const y=conOtros().find(e=>plano(e.value)===plano(t));if(y)y.checked=true;else pilCon(t[0].toUpperCase()+t.slice(1));}
-function masCon(){const [t]=Motor.limpiaCon([$('ec-otro').value]);$('ec-otro').value='';if(!t)return;if(Motor.CON[t])$('ec-'+t).checked=true;else ponCon(t);verCon();resumen();}
+function masCon(){const [t]=Motor.limpiaCon([$('ec-otro').value]);$('ec-otro').value='';if(!t)return;if(Motor.CON[t])$('ec-'+t).checked=true;else ponCon(t);resumen();}
 $('ec-mas').onclick=()=>{masCon();$('ec-otro').focus();};$('ec-otro').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();masCon();}};
-function verCon(){$('l-plato').hidden=!deCuando($('e-cuando').value).comida;$('l-con').hidden=$('l-plato').hidden||$('e-plato').value==='unico';
-  const seg=$('e-plato').value==='segundo',ve=(e,si)=>e.closest('.pil').hidden=!si&&!e.checked;for(const x in Motor.CON)ve($('ec-'+x),!seg);$('ec-gua').querySelectorAll('input').forEach(e=>ve(e,seg));}
+function verCon(){$('l-plato').hidden=!deCuando($('e-cuando').value).comida;$('l-con').hidden=$('l-plato').hidden||$('e-plato').value==='unico';}
 function leeForm(){const c=$('e-cat').value,o={grupos:[c,...Object.keys(GRUPOS).filter(k=>k!==c&&$('eg-'+k)?.checked)]};for(const k of TXT)o[k]=$('e-'+k).value;for(const k of SI)o[k]=$('e-'+k).checked;Object.assign(o,deCuando($('e-cuando').value));
   o.unicoCon=[...Object.keys(Motor.CON).filter(x=>$('ec-'+x).checked),...conOtros().filter(e=>e.checked).map(e=>e.value),$('ec-otro').value];o.envases=editando.id?R(editando.id)?.envases||[]:[];return Motor.normal(o);}
 $('ef').onsubmit=e=>{e.preventDefault();const r=leeForm();if(!r.nombre){$('eerr').textContent='Ponle un nombre.';return;}
