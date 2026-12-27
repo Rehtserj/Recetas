@@ -235,7 +235,7 @@ function pintaPils(){document.querySelectorAll('[data-para]').forEach(d=>d.query
 // Lo elegido en cada apartado, a la vista sin abrirlo.
 function resumen(){const r=leeForm(),n=(k,u,p)=>k?`${k} ${k===1?u:p}`:'',pon=(id,l,no)=>$('r-'+id).textContent=l.filter(Boolean).join(' · ')||no;
   pon('b-que',[r.grupos.map(g=>GRUPOS[g]).join(' y '),r.base],'');pon('b-cuando',[CU[cuando(r)],r.comida?PL[r.plato]:'',conQue(r),TE[r.temporada],r.finde?'Solo fines de semana':'',r.soloCong?'Solo si hay en el congelador':'',r.favorita?'Favorita':''],'');
-  pon('b-guardar',[TR[r.tarda],r.tupper?'Vale para tupper':'No vale para tupper',r.comida&&r.frio?'Se puede tomar en frío':'',r.aguanta?'Aguanta 2 días':'No aguanta 2 días',r.congelable?'Se puede congelar':'No se congela'],'');
+  pon('b-guardar',[TR[r.tarda],r.tupper?'Tupper':'Sin tupper',r.comida&&r.frio?'En frío':'',r.aguanta?'2 días':'',r.congelable?'Se congela':''],'');
   pon('b-receta',[n(r.ingredientes.length,'ingrediente','ingredientes'),n(r.pasos.length,'paso','pasos'),r.raciones?`Para ${r.raciones}`:''],'Sin rellenar');pon('b-mas',[r.url?(esVideo(r.url)?'Con vídeo':'Con enlace'):'',r.notas?'Con notas':''],'Sin rellenar');}
 const TXT=['nombre','base','tarda','plato','temporada','raciones','ingredientes','pasos','notas','url'],SI=['favorita','finde','soloCong','aguanta','congelable','tupper','frio'];
 function edita(r,borr=null){editando={id:r?.id||null,borr};r=r||{grupos:[],comida:true,cena:true,tupper:true,ingredientes:[],pasos:[]};
