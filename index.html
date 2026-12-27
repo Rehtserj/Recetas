@@ -48,7 +48,9 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:#1d3fae;flex:non
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tags span{background:#ffffffa6;border-radius:4px;padding:0 6px;font-size:12.5px;font-weight:600}
 .copo{display:inline-block;width:15px;height:15px;vertical-align:-2px;flex:none}.tile .copo{position:static;width:18px;height:18px;vertical-align:-3px;opacity:1;margin-inline-start:5px}
 /* Turquesa (lo eligió Esther): ninguna categoría lo usa. */
-#sacar{background:#2cc9bb;color:#141b3c;border-radius:8px;padding:7px 8px 8px 12px;margin-bottom:10px;font-size:14px;line-height:1.25}#sacar h2{font-size:13.5px;font-weight:500}#sacar .row{margin-top:3px;justify-content:space-between;flex-wrap:nowrap}#sacar b{font-size:15.5px}#sacar button{flex:none;min-height:34px;padding:0 11px;font-size:14px;background:#fff;border-color:#fff;color:#141b3c}
+#sacar{background:#2cc9bb;color:#141b3c;border-radius:8px;padding:7px 8px 8px 12px;margin-bottom:10px;font-size:14px;line-height:1.25}#sacar h2{font-size:13.5px;font-weight:500}#sacar .row{margin-top:3px;justify-content:space-between;flex-wrap:nowrap}#sacar b{font-size:15.5px}#sacar button{flex:none;min-height:34px;padding:0 11px;font-size:14px;background:#fff;border-color:#fff;color:#141b3c}#sacar .cru{margin-top:7px}#sacar .cru .row{justify-content:flex-start;gap:6px;margin-top:4px}
+.cruf{border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}.cruf .row{margin-top:6px}
+.clis li{flex-wrap:wrap}.hayc{flex-basis:100%;display:flex;align-items:center;gap:8px;padding:0 0 8px 37px;font-size:14px;line-height:1.25}.hayc span{flex:1}.hayc button{flex:none;min-height:34px;padding:0 10px;font-size:13.5px}.hayc.eli{display:block}.hayc.eli>div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}.hayc.eli span{flex:1 0 100%}.hayc small{display:inline;margin-inline-start:6px}
 /* Comida de dos platos: el cuadro se parte por la mitad, cada plato sobre su color. */
 .dos2 .th{position:absolute;inset:0 0 auto;z-index:2;pointer-events:none}.dos2 .th select{pointer-events:auto}
 .tile.dos2>button{display:grid;grid-template-rows:1fr 1fr;align-items:stretch;padding:0}
@@ -104,7 +106,7 @@ section>*+*{margin-top:12px}
 a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--link);border-radius:8px;font-weight:600;text-decoration:none}
 /* Lista de la compra. Las cinco pestañas caben en el móvil sin deslizar la barra. */
 @media(max-width:560px){nav{gap:2px}nav button{flex:1 1 auto;padding:0 4px;font-size:clamp(12.5px,3.9vw,16px)}}
-.clis{list-style:none;margin:0;padding:0}.clis li{display:flex;align-items:center;margin:0;border-bottom:1px solid var(--line)}.clis label.ck{flex:1;padding:5px 0;line-height:1.25}.clis label>span{flex:1;overflow-wrap:anywhere}.clis b{font-weight:600}.clis .cant{flex:none;max-width:45%;text-align:end;font-weight:600}.clis small{display:block;font-size:13.5px;color:var(--soft);font-weight:400}
+.clis{list-style:none;margin:0;padding:0}.clis li{display:flex;align-items:center;margin:0;border-bottom:1px solid var(--line)}.clis label.ck{flex:1 1 1px;padding:5px 0;line-height:1.25}.clis label>span{flex:1;overflow-wrap:anywhere}.clis b{font-weight:600}.clis .cant{flex:none;max-width:45%;text-align:end;font-weight:600}.clis small{display:block;font-size:13.5px;color:var(--soft);font-weight:400}
 .clis li>button{flex:none;width:44px;padding:0;border:0;background:none;color:var(--soft)}.clis li>button svg{display:block;width:19px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #clista .hecho b{text-decoration:line-through;font-weight:500;color:var(--soft)}#clista .hecho .cant{color:var(--soft);font-weight:400}#clista .todo{margin-top:0}#clista h3{font-size:16px}#clista .sp{margin-top:20px}#clista .sp button{min-height:36px;padding:0 12px;font-size:14px}
 #csug div{display:flex;border-bottom:1px solid var(--line)}#csug div:last-child{border:0}#csug button{border:0;font-weight:500}#csug button+button{flex:none;width:48px;padding:0;color:var(--soft)}
@@ -187,6 +189,8 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
  <p id="coerr" role="alert"></p><div class="row" style="margin-top:14px"><button class="pri">Guardar</button><button type="button" id="cocan">Cancelar</button><button type="button" id="coborra">Quitar de la lista</button></div></form></dialog>
 <dialog tabindex="-1" id="cm" aria-labelledby="cmt"><h2 id="cmt"></h2><div id="cml"></div>
  <div class="pieform row" style="flex-wrap:nowrap"><button class="pri" id="cmsi"></button><button id="cmno"></button></div></dialog>
+<dialog tabindex="-1" id="fu" aria-labelledby="fut"><h2 id="fut"></h2><p class="soft" style="margin-top:4px">¿Qué coges del congelador?</p><ul class="clis" id="ful"></ul>
+ <div class="row" style="margin-top:14px"><button class="pri" id="fusi">Ya está fuera</button><button id="fucoge">Lo sacaré</button></div></dialog>
 <dialog tabindex="-1" id="ci" aria-labelledby="cit"><form id="cif" novalidate><h2 id="cit">Cambiar</h2><label class="f">Qué es<input id="ci-nombre" maxlength="80" autocomplete="off"></label><label class="f">Cantidad<input id="ci-cant" maxlength="60" placeholder="2 kg" autocomplete="off"></label>
  <div class="row" style="margin-top:14px"><button class="pri">Guardar</button><button type="button" id="cican">Cancelar</button><button type="button" id="ciquita">Quitar de la lista</button></div></form></dialog>
 <dialog tabindex="-1" id="mem" aria-labelledby="memt"><form method="dialog"><h2 id="memt"></h2><p class="soft" id="memn" style="margin:6px 0 10px"></p><div id="meml"></div>

@@ -58,6 +58,31 @@ const Compra = (() => {
   const aMano=t=>String(t||'').replace(/(\d),(\d)/g,'$1.$2').split(/\s*[,\n]\s*/).map(x=>{const c=cantidad(x,true),r=c.resto.trim();return{nombre:r&&r[0].toUpperCase()+r.slice(1),cants:c.n===null?[]:[[c.n,c.u]]};}).filter(x=>x.nombre);
   // Una cantidad sola: "1 kg + 2" → {cants}. Si no se entiende, se guarda el texto.
   function soloCant(t){t=t.trim();const l=t.split(/\s*\+\s*/).filter(Boolean).map(x=>cantidad(x.replace(/(\d),(\d)/g,'$1.$2')));return l.every(c=>c.n!==null&&!c.resto)?{cants:junta([],l.map(c=>[c.n,c.u])),txt:''}:{cants:[],txt:t};}
-  return {lee,clave,suma,resta,junta,texto,mira,aMano,soloCant};
+  // Carne, pescado y otros del congelador que sirven para lo que pide un plato. Compara palabras: lo que es ("pollo") tiene que estar en la línea; el corte solo sirve para ordenar.
+  const CORTE=/^(filet|contramuslo|muslo|pechuga|solomillo|lomo|trozo|taco|taquito|tira|rodaja|medallon|dado|escalop\w*|entrecot|cinta)$/, PROPIO=/^(alita|costilla|hamburguesa|nugget|albondiga|salchicha|croqueta|empanadilla|chorizo|morcilla|bacon|jamon|panceta)$/,
+    DETALLE=/^(buen[oa]?|mal[oa]?|mejor|normal|barat[oa]|cocid[oa]|crud[oa]|congelad[oa]|fresc[oa]|adobad[oa]|hueso|deshuesad[oa]|limpi[oa]|caser[oa]|con|sin|en|y|o|paquet)$/, ANIMAL=/^(pollo|pavo|ternera|cerdo|lomo|cordero|conejo|pato)$/, HECHOS=/^(pan|caldo|salsa|pur|masa|harina|pastilla|cubito|aceit)$/, AZUL=/^(salmon|atun|bonito|sardina|caballa|trucha|boqueron|gamba|langostino|calamar|sepia|pulpo|mejillon|almeja)$/;
+  // Lo que cambia de verdad el producto. En "pide", lo que la línea exige que tenga lo congelado: el salmón ahumado no se hace con salmón, pero el pollo empanado sí con pollo.
+  const TIPO=[/^(marinad[oa]|poke?|sushi)$/,/^ahumad[oa]$/,/^empan(ar|ado)$/,/^guis(ar|o)$/,/^picad[oa]$/,/^york$/,/^serrano$/,/^perrito$/,/^miga$/], PIDE=[0,1,4,5,6,7,8];
+  const pals=t=>plano(String(t||'').replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(x=>x&&!/^(de|del|la|el|los|las|a|para|al)$/.test(x)).map(raizDe), tipos=w=>TIPO.flatMap((r,i)=>w.some(x=>r.test(x))?[i]:[]);
+  // Puntos de una cosa del congelador para un texto; null si no sirve. suelto: el texto está escrito a mano ("ternera"), así que basta con que sea lo mismo. nombre: es el nombre de un plato sin ingredientes.
+  function sirve(c,texto,{plato='',suelto,nombre}={}){const w=pals(c.nombre),T=pals(texto),X=[...T,...pals(plato)],gc=tipos(w),gt=tipos(T),gx=tipos(X),b=w.filter(x=>!DETALLE.test(x)&&!TIPO.some(r=>r.test(x))),pr=b.filter(x=>PROPIO.test(x)),sc=b.filter(x=>!CORTE.test(x)),es=pr.length?pr:sc.length?sc:b;
+    if(!es.length||HECHOS.test(T[0])&&!es.includes(T[0]))return null;
+    const suelta=T.some(x=>/^(carn|filet)$/.test(x))&&!T.some(x=>ANIMAL.test(x)),pez=c.tipo==='pescado'&&T.some(x=>/^pescad(o|ito)$/.test(x))&&!(X.includes('blanco')&&es.some(x=>AZUL.test(x)));
+    if(!es.every(x=>T.includes(x))&&!pez&&!(c.tipo==='carne'&&suelta&&gc.some(g=>gt.includes(g))&&!es.some(x=>/^(pollo|pavo)$/.test(x))))return null;
+    if(gt.some(g=>PIDE.includes(g)&&!gc.includes(g))||w.includes('hueso')&&T.some(x=>/^deshuesad/.test(x)))return null;
+    if(!suelto&&gc.some(g=>!gx.includes(g)&&!(nombre&&g===4&&T.includes('carn')&&!gt.length)))return null;
+    return w.filter(x=>CORTE.test(x)&&T.includes(x)).length+gc.filter(g=>gx.includes(g)).length-w.filter(x=>DETALLE.test(x)&&!/^(buen|mal)/.test(x)&&!X.includes(x)).length*.5;}
+  // Lo que pide un plato y está en el congelador: [{clave (la misma que en la compra), nombre, g, l:[{...cosa, p}]}]. Lo opcional no cuenta. cosas: [{id,nombre,tipo,unidad,paq}].
+  function necesita(r,cosas){const m=new Map(),ls=r.ingredientes?.length?r.ingredientes.flatMap(lee).filter(x=>!/opcional/.test(x.alt)):[{nombre:`${r.nombre} ${r.base||''}`,k:'plato',alt:'',n:null}];if(!ls.length)return[];
+    ls.forEach((x,i)=>{const k=x.k||clave(x.nombre),l=cosas.map(c=>{let p=sirve(c,`${x.nombre} ${x.alt}`,{plato:`${r.nombre} ${r.base||''}`,nombre:!!x.k});
+        // Lo que se llama igual que el plato (hamburguesas) es lo primero.
+        if(!i&&new Set([...pals(c.nombre),'·',...pals(r.nombre)]).size===new Set(pals(r.nombre)).size+1&&new Set(pals(c.nombre)).size===new Set(pals(r.nombre)).size)p=(p||0)+5;return{...c,p};}).filter(c=>c.p!==null),y=m.get(k);
+      if(y){if(x.u==='g')y.g=(y.g||0)+x.n;}else if(l.length)m.set(k,{clave:k,nombre:x.k?'':x.nombre,g:x.u==='g'?x.n:null,l:l.sort((a,b)=>b.p-a.p)});});
+    return[...m.values()];}
+  // Qué paquetes convienen: que lleguen y sobre poco. En gramos, lo de la receta o 125 por persona; si no, uno por persona. {id,q}, con q vacío si no está apuntado cuánto hay.
+  function paquetes(l,g,pers){let o=null;const top=Math.max(...l.map(c=>c.p));for(const c of l){const n=c.unidad==='g'?g||125*pers:pers,v=[...(c.paq||[])].sort((a,b)=>b-a).slice(0,10),pon=(q,x)=>{x+=(top-c.p)*1.1;if(!o||x<o.x-1e-9)o={id:c.id,q,x};};
+      if(!v.length&&c.duda)pon([],2);for(let b=1;b<1<<v.length;b++){const q=v.filter((_,i)=>b>>i&1),t=q.reduce((a,x)=>a+x,0);pon(q,(t<n?(n-t)*3:t-n)/n+(q.length-1)*.1);}}
+    return o&&{id:o.id,q:o.q};}
+  return {sirve,necesita,paquetes,lee,clave,suma,resta,junta,texto,mira,aMano,soloCant};
 })();
 if(typeof module!=='undefined')module.exports=Compra;
