@@ -62,7 +62,8 @@ const Motor = (() => {
   const CL={legumbres:['lenteja','garbanzo','alubia','judia blanca','judion','frijol','guisante','soja texturizada','hummus','faba','fabada','haba'],pescado:['pescado','salmon','merluza','bacalao','atun','bonito','lubina','dorada','sardina','boqueron','gamba','langostino','calamar','sepia','pulpo','mejillon','trucha','caballa','rape','almeja'],
     hidratos:['pasta','espagueti','macarron','lasana','arroz','risotto','patata','noodle','fideo','noqui','gnocchi','quinoa','cuscus','pizza','pan','tortilla de maiz','boniato','polenta'],pollo:['pollo','pavo'],carne:['ternera','cerdo','carne','lomo','costilla','albondiga','hamburguesa','salchicha','cordero','conejo','jamon','chorizo','bacon','panceta'],
     huevos:['huevo','tortilla','revuelto'],verduras:['calabacin','berenjena','pimiento','brocoli','coliflor','espinaca','acelga','repollo','col','menestra','judia verde','calabaza','zanahoria','puerro','alcachofa','esparrago','ensalada','champinon','seta','pepino','gazpacho','verdura','lechuga','tomate']};
-  // Un primero al que se le pone pollo, pavo, carne picada, filete empanado o huevo pasa a plato único. La variante no se guarda: se calcula, con id "receta~pollo".
+  // Un primero al que se le pone pollo, pavo, carne picada, filete empanado o huevo pasa a plato único, y un segundo, con patatas, arroz, verduras o ensalada. La variante no se guarda: se calcula, con id "receta~pollo".
+  // Un segundo que está en el congelador sigue estándolo aunque se le añada algo.
   const CON = {pollo:['Pollo','pollo'],pavo:['Pavo','pollo'],picada:['Carne picada','carne'],filete:['Filete empanado','carne'],huevo:['Huevo','huevos'],frito:['Huevo frito','huevos']};
   // Lo empanado, el huevo frito y el arroz con huevo no aguantan en un tupper: esa variante no vale para llevar, aunque la receta sola sí.
   const NOTUP = /\bempanad[oa]s?\b|\bhuevos? fritos?\b|\barroz (y|con) huevos?\b|\bhuevos? (y|con) arroz\b/;
@@ -70,8 +71,8 @@ const Motor = (() => {
   const con = x => CON[x]||[x,...Object.keys(CL).filter(k=>hay(plano(x),CL[k]))];
   const limpiaCon = l => { const v=[]; for(const x of Array.isArray(l)?l:[]){ const t=String(x||'').replace(/[~<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40), k=CON[x]?x:Object.keys(CON).find(k=>plano(CON[k][0])===plano(t))||t; if(k&&!v.some(y=>plano(y)===plano(k))) v.push(k); } return [...Object.keys(CON).filter(k=>v.includes(k)),...v.filter(x=>!CON[x])].slice(0,12); };
   const raiz = id => String(id||'').split('~')[0];
-  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,envases:[],congelado:0}; }
-  const variantes = rs => rs.flatMap(r=>[r,...(r.plato==='primero'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
+  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,...(r.plato==='segundo'?{}:{envases:[],congelado:0})}; }
+  const variantes = rs => rs.flatMap(r=>[r,...(r.plato!=='unico'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
   // Extra: la carne, el pollo, el pavo, el huevo o el pescado que acompaña a otra cosa ("pasta con carne", "judías con pollo"). Cada uno, una vez por semana.
   const EXTRA = {carne:'carne',pollo:'pollo',pavo:'pavo',huevos:'huevo',pescado:'pescado'};
   const extras = r => r.grupos.slice(1).filter(g=>g in EXTRA).map(g=>g==='pollo'&&/\bpavo\b/.test(plano(r.nombre))&&!/\bpollo\b/.test(plano(r.nombre))?'pavo':g).concat(r.extra&&!r.grupos.slice(1).some(g=>g in EXTRA)?plano(r.extra):[]);
