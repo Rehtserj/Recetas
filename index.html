@@ -108,7 +108,7 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
  <label class="ck"><input type="checkbox" id="domingo">Cocino el domingo para lunes y martes</label>
  <div class="row der"><button id="quien">Editar la semana</button><button id="gen" class="pri">Hacer el menú</button></div></div>
  <div id="board"></div>
- <div id="avisos"></div>
+ <div id="avisos"></div><p class="soft" id="otros" hidden></p>
  <div id="compra"></div>
 </section>
 <section id="s-recetas" hidden>
@@ -151,6 +151,8 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
  <label class="f">Grupo<select id="co-tipo"><option value="carne">Carne</option><option value="pescado">Pescado</option><option value="otros">Otros</option></select></label>
  <p id="coerr" role="alert"></p><div class="row" style="margin-top:14px"><button class="pri">Guardar</button><button type="button" id="cocan">Cancelar</button><button type="button" id="coborra">Quitar de la lista</button></div></form></dialog>
 <dialog tabindex="-1" id="mem" aria-labelledby="memt"><form method="dialog"><h2 id="memt"></h2><p class="soft" id="memn" style="margin:6px 0 10px"></p><div id="meml"></div>
+ <div id="memo" style="margin:10px 0 14px"><label class="f" for="memt2">¿Habéis hecho otra que no está aquí?</label><div class="row" style="flex-wrap:nowrap"><input id="memt2" maxlength="120" placeholder="Nombre del plato" autocomplete="off" enterkeyhint="done"><button type="button" id="memmas" style="flex:none">Añadir</button></div></div>
+ <div id="memq" role="group" aria-labelledby="memqt" style="margin:10px 0 14px" hidden><p id="memqt" style="margin:0 0 8px;font-weight:500"></p><div class="row"><button type="button" class="pri" id="memqs">Sí, añadirla</button><button type="button" id="memqn">No, solo apuntarla</button></div></div>
  <div class="row" style="position:sticky;bottom:-22px;margin:8px -22px -22px;padding:12px 22px;background:var(--bg);border-top:1px solid var(--line)"><button class="pri" value="si" id="memsi">Guardar</button><button value="no">No guardar nada</button></div></form></dialog>
 <dialog tabindex="-1" id="ed"><form id="ef" novalidate><h2 id="etit">Receta</h2>
  <label class="f">Nombre<input id="e-nombre" maxlength="120"></label>
