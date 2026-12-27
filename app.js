@@ -365,6 +365,9 @@ $('recs').onclick=e=>{const f=e.target.closest('[data-fav]');if(f){const r=R(f.d
 $('busca').oninput=()=>pintaRecetas();
 $('tipos').onclick=e=>{const t=e.target.closest('[data-tipo]');if(t){ver1=t.dataset.tipo;pintaRecetas();$('tipos').querySelector(`[data-tipo=${ver1}]`).focus();}};
 $('indice').onclick=e=>{const t=e.target.closest('[data-ir]');if(t)$('cat-'+t.dataset.ir).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});};
+// Botón de subir: sale en la lista de recetas al bajar más de media pantalla.
+const veSubir=()=>{$('subir').hidden=scrollY<innerHeight/2;};addEventListener('scroll',veSubir,{passive:true});
+$('subir').onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 $('nueva').onclick=()=>edita(null);
 // Al añadir, la lista enseña solo los nombres; lo que se escriba en Paquetes se suma a lo que ya haya.
 const cosaDe=n=>[...D.congelador].find(([,c])=>plano(c.nombre)===plano(n));
