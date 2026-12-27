@@ -180,7 +180,7 @@ function apuntaCompra(x){const k=Compra.clave(x.nombre),y=deLista().filter(y=>Co
   ponCompra(y?.id||'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),z);return vivo&&!x.cants?.length;}
 function pintaLista(){const l=deLista().filter(x=>!x.fuera).sort(porNombre),v=l.filter(x=>!x.hecho),h=l.filter(x=>x.hecho),
   li=x=>`<li${x.hecho?' class="hecho"':''}><label class="ck"><input type="checkbox" data-comp="${esc(x.id)}"${x.hecho?' checked':''}><span><b>${esc(x.nombre)}</b></span><span class="cant">${esc(Compra.texto(x))}</span></label><button data-ced="${esc(x.id)}" aria-label="Cambiar ${esc(x.nombre)}">${LAPIZ}</button></li>`;
-  $('clista').innerHTML=(v.length?`<ul class="clis">${v.map(li).join('')}</ul>`:`<p class="empty">${h.length?'Ya está todo comprado.':'No hay nada en la lista.'}</p>`)+(h.length?`<div class="row sp"><h3>Comprado</h3><button id="climpia">Quitar lo comprado</button></div><ul class="clis">${h.map(li).join('')}</ul>`:'');}
+  $('clista').innerHTML=(l.length?`<div class="row sp todo"><span></span><button id="ctodo">${v.length?'Marcar todo':'Desmarcar todo'}</button></div>`:'')+(v.length?`<ul class="clis">${v.map(li).join('')}</ul>`:`<p class="empty">${h.length?'Ya está todo comprado.':'No hay nada en la lista.'}</p>`)+(h.length?`<div class="row sp"><h3>Comprado</h3><button id="climpia">${v.length?'Quitar lo comprado':'Borrar la lista'}</button></div><ul class="clis">${h.map(li).join('')}</ul>`:'');}
 // Sugerencias: lo que se ha apuntado alguna vez y los ingredientes de las recetas. Se busca por el principio de cualquier palabra de lo último que se escribe.
 const trozos=()=>Compra.aMano($('cq').value);
 function sugiere(){const t=$('cq').value,u=/[,\n]\s*$/.test(t)?null:trozos().at(-1),b=u?plano(u.nombre):'',m=new Map();
@@ -465,7 +465,8 @@ $('coya').onclick=e=>{const b=e.target.closest('[data-ya]');if(!b)return;const c
 $('cf2').onsubmit=e=>{e.preventDefault();apuntaMano(trozos());};$('cq').oninput=sugiere;
 $('csug').onclick=e=>{const o=e.target.closest('[data-olv]');if(o){ponCompra(o.dataset.olv,null);sugiere();$('cq').focus();return;}const b=e.target.closest('[data-sug]');if(b){const l=trozos();l.at(-1).nombre=b.dataset.sug;apuntaMano(l);}};
 $('clista').onchange=e=>{const id=e.target.dataset.comp,x=D.compra.get(id);if(!x)return;const {hecho,...y}=x;ponCompra(id,e.target.checked?{...y,hecho:true}:y);pintaLista();};
-$('clista').onclick=e=>{if(e.target.id==='climpia'){deLista().filter(x=>x.hecho&&!x.fuera).forEach(x=>ponCompra(x.id,olvidada(x)));pintaLista();return;}const b=e.target.closest('[data-ced]');if(b)editaCompra(b.dataset.ced);};
+$('clista').onclick=e=>{if(e.target.id==='ctodo'){const l=deLista().filter(x=>!x.fuera),v=l.filter(x=>!x.hecho);(v.length?v:l).forEach(({hecho,...x})=>ponCompra(x.id,v.length?{...x,hecho:true}:x));pintaLista();return;}
+  if(e.target.id==='climpia'){deLista().filter(x=>x.hecho&&!x.fuera).forEach(x=>ponCompra(x.id,olvidada(x)));pintaLista();return;}const b=e.target.closest('[data-ced]');if(b)editaCompra(b.dataset.ced);};
 $('cif').onsubmit=e=>{e.preventDefault();const x=D.compra.get(comp.id),n=$('ci-nombre').value.trim(),t=$('ci-cant').value.trim();if(!n)return $('ci-nombre').focus();if(x){const {txt,cants,algo,...y}=x,q=t===comp.cant?{txt,cants,algo}:Compra.soloCant(t),z={...y,nombre:n,cants:q.cants||[]};if(q.txt)z.txt=q.txt;if(q.algo)z.algo=true;ponCompra(comp.id,z);}$('ci').close();pintaLista();};
 $('cican').onclick=()=>$('ci').close();$('ciquita').onclick=()=>{const x=D.compra.get(comp.id);if(x)ponCompra(comp.id,olvidada(x));$('ci').close();pintaLista();};
 $('cmenu').onclick=abreCompra;$('cmno').onclick=()=>{if(!cm.cosas)return $('cm').close();cm.cosas=null;pintaCM();};
