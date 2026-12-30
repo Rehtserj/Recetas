@@ -23,6 +23,8 @@ const Motor = (() => {
   const aMano = (r,i,ctx) => ctx.elige?.[i]?.[raiz(r.id)];
   const congelado = (r,i,ctx) => { if(!r) return false; const e=aMano(r,i,ctx); return e===true?!!r.enLista||!!saca(r.envases||[],comen(ctx,i)):(e!==false||!!r.soloCong)&&siCabe(r,i,ctx); };
   const siCabe = (r,i,ctx) => (!!r.enLista||(comen(ctx,i)===1?!!r.envases?.includes(1):r.congelado>=2)) && !delDomingo(r,i,ctx);
+  // Plato preparado que gasta uno de los congelados de la semana. Los «solo si hay» no cuentan: son un plato más, de poco tiempo.
+  const preparado = (r,i,ctx) => !r?.soloCong&&congelado(r,i,ctx);
   const noHay = (r,i,ctx) => !!r.soloCong&&!congelado(r,i,ctx);
   const delDomingo = (r,i,ctx) => !!r && !r.soloCong && ctx.domingo && i<2 && r.aguanta && aMano(r,i,ctx)!==true;
   function pegaTiempo(r,i,ctx){ return !(congelado(r,i,ctx)||delDomingo(r,i,ctx)) && r.tarda==='mucho' && ctx.tiempo[i]==='poco'; }
@@ -42,7 +44,7 @@ const Motor = (() => {
       if(noFrio(r,i,ctx)) c+=1500;
       if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
-      if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
+      if(preparado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
       c+=costeMemoria(ctx.recientes?.[r._r],r.favorita); if(cerca(r,i,ctx)) c+=1500;
       for(let j=0;j<i;j++){ const s=m[j]; if(!s) continue;
         if(s._r===r._r) c+=1300;
@@ -110,7 +112,7 @@ const Motor = (() => {
     if(noFrio(r,i,ctx)) c+=1500;
       if(pezNo(r,i,ctx)) c+=500;
     if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?10:110;
-    if(congelado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
+    if(preparado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-20:10;
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
     if((r._m&main._m)&2) c+=40;
     for(const o of otros){ if(o._r===r._r) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
@@ -125,9 +127,9 @@ const Motor = (() => {
       if(a.dias.includes(i)) for(const r of [m[i],q]) if(r&&noEncaja(r,i,ctx)) c+=600; }
     return c; }
   const opciones=(R,i,p,ctx)=>{const t=pareja(p[i],i);return t?R.filter(r=>r.plato===t&&entra(r,i,ctx)&&r.id!==p[i].id):[];};
-  // Platos que salen del congelador esta semana. ctx.congelados: 0 o 1, como mucho esos; de 2 en adelante, los que se quieren (si los hay). ctx.tope: máximo que se admite, si es otro.
+  // Platos preparados que salen del congelador esta semana (sin los «solo si hay» ni la carne y el pescado crudos). ctx.congelados: 0 o 1, como mucho esos; de 2 en adelante, los que se quieren (si los hay). ctx.tope: máximo que se admite, si es otro.
   function costeCongelados(m,con,ctx){ const q=ctx.congelados; if(q===undefined) return 0; const n=cuentaCongelados(m,con,ctx),t=ctx.tope??q; return n>t?(n-t)*400:q>1&&n<q?(q-n)*170:0; }
-  function cuentaCongelados(m,con,ctx){ let n=0; for(let i=0;i<10;i++){ if(congelado(m[i],i,ctx)) n++; if(i<5&&congelado(con[i],i,ctx)) n++; } return n; }
+  function cuentaCongelados(m,con,ctx){ let n=0; for(let i=0;i<10;i++){ if(preparado(m[i],i,ctx)) n++; if(i<5&&preparado(con[i],i,ctx)) n++; } return n; }
   function total(m,con,ctx,sin){ let c=costeGastar(m,con,ctx)+costeCongelados(m,con,ctx)+costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con)+costeEnsalada(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
   // Ingredientes que se quieren gastar. Compara palabra a palabra, sin tildes ni plurales, con el nombre, el ingrediente principal y la lista de ingredientes.
   const VACIAS=/^(de|del|la|las|el|los|un|una|unos|unas|con|y|o|algo|poco|medi[oa]|\d+|kg|kilos?|gr?|gramos?)$/, CORTES=/^(pechugas?|muslos?|contramuslos?|latas?|botes?|bolsas?|paquetes?|trozos?|restos?|fresc[oa]s?|congelad[oa]s?|madur[oa]s?)$/;

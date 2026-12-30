@@ -485,7 +485,7 @@ const intocables=s=>{const hoy=clave(new Date());return s.platos.map((p,i)=>!p||
 function reajusta(s,antes,dias){const quieto=intocables(s);return aplicaCambios(s,Motor.ajusta(usables(s),contexto(s),contexto(antes),idsDe(s),consDe(s),dias,quieto),quieto);}
 // Al cambiar cuántos platos del congelador se quieren, mete o quita solo los que hacen falta.
 function ajustaCongelados(s){const quieto=intocables(s),us=usables(s),c=contexto(s),ids=idsDe(s),cons=consDe(s),n=Motor.cuentaCongelados(us,ids,cons,c);if(quieto.every(Boolean)||n===c.congelados||n<2&&c.congelados===1)return false;
-  const hecho=aplicaCambios(s,Motor.cambiaPocos(us,c,ids,cons,[],quieto),quieto),q=Motor.cuentaCongelados(us,idsDe(s),consDe(s),c);if(q<c.congelados&&c.congelados>1){toast(q?`Con lo que hay en el congelador solo encajan ${q}.`:'No hay nada en el congelador que encaje.',6000);return true;}return hecho;}
+  const hecho=aplicaCambios(s,Motor.cambiaPocos(us,c,ids,cons,[],quieto),quieto),q=Motor.cuentaCongelados(us,idsDe(s),consDe(s),c);if(q<c.congelados&&c.congelados>1){toast(q?`Con los platos preparados que hay en el congelador solo encajan ${q}.`:'No hay platos preparados en el congelador que encajen.',6000);return true;}return hecho;}
 function aplicaCambios(s,n,quieto){if(!n)return false;const ids=idsDe(s),cons=consDe(s),nuevos=[];
   n.ids.forEach((id,i)=>{const p=s.platos[i],c=n.cons[i]||null;if(quieto[i]||!id||id===ids[i]&&c===(cons[i]||null))return;
     const con=!c?(n.cons[i]===false&&Motor.pareja(R(id),i)?{id:null}:null):p.con?.id===c?p.con:{id:c};
