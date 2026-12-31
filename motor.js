@@ -4,6 +4,8 @@ const Motor = (() => {
   const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
   const BIT = {legumbres:1,hidratos:2,verduras:4,pescado:8,carne:16,huevos:32,pollo:64,otros:0,salsas:0};
   const plano = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  // Para comparar ingredientes: las salchichas a secas, las frescas y las de perrito son tres cosas distintas, así que las frescas y las de perrito pasan a ser una sola palabra.
+  const junta = s => plano(s).replace(/\bsalchichas? (?:de |para )?(?:hot ?dogs?|perritos?)\b/g,'salchichaperrito').replace(/\bsalchichas?((?: de [a-z]+)?) frescas?\b/g,'salchichafresca$1');
   const clave = s => plano(s).split(/\s+/).map(w=>w.replace(/(?<=[^aeiou])es$|s$/,'')).join(' ');
   const mascara = r => r ? r.grupos.reduce((m,g)=>m|(BIT[g]||0),0) : 0;
   // Reparto de las comidas: cuenta cada plato, también el que acompaña. Hace falta al menos uno de legumbres,
@@ -134,13 +136,15 @@ const Motor = (() => {
   // Ingredientes que se quieren gastar. Compara palabra a palabra, sin tildes ni plurales, con el nombre, el ingrediente principal y la lista de ingredientes.
   const VACIAS=/^(de|del|la|las|el|los|un|una|unos|unas|con|y|o|algo|poco|medi[oa]|\d+|kg|kilos?|gr?|gramos?)$/, CORTES=/^(pechugas?|muslos?|contramuslos?|latas?|botes?|bolsas?|paquetes?|trozos?|restos?|fresc[oa]s?|congelad[oa]s?|madur[oa]s?)$/;
   const sing=w=>w.replace(/s$/,'').replace(/e$/,'').replace(/z$/,'c');
-  const trocea=t=>plano(t).split(/[^a-z0-9]+/).filter(w=>w&&!VACIAS.test(w)), palabras=t=>trocea(t).map(sing);
+  const trocea=t=>junta(t).split(/[^a-z0-9]+/).filter(w=>w&&!VACIAS.test(w)), palabras=t=>trocea(t).map(sing);
   // Lo que se compra ya hecho no gasta el ingrediente: el tomate frito no es tomate, ni el caldo de verduras, verdura.
   const HECHO=/\btomates? (?:frito|concentrado)\b|\b(?:pipas?|caldo|salsa) de [a-z]+/g;
   const CATEG={pescado:'pescado',carn:'carne',verdura:'verduras',legumbr:'legumbres',huevo:'huevos'}, PASTAS=['macarron','espagueti','spaghetti','tallarin','espiral','fideo'].map(sing);
   // 2 si la receta va de eso, 1 si solo está entre los ingredientes, 0 si no lo lleva.
   function lleva(r,texto){ const mira=q=>{ if(!q.length) return 0; const en=t=>{const p=palabras(t);return q.every(w=>p.includes(w));};
-      if(en(r.nombre)||en(r.base)||q.length===1&&(r.grupos.includes(CATEG[q[0]])||PASTAS.includes(q[0])&&/^pasta$/.test(plano(r.base)))) return 2;
+      // Un plato que se llama «con salchichas» y lleva solo de una clase va de esa clase.
+      const ls=(r.ingredientes||[]).map(junta).join('\n'), cual=/\bsalchichas?\b/.test(ls)?'':/salchicha(?:fresca|perrito)/.exec(ls)?.[0], en2=t=>en(cual?junta(t).replace(/\bsalchichas?\b/g,cual):t);
+      if(en2(r.nombre)||en2(r.base)||q.length===1&&(r.grupos.includes(CATEG[q[0]])||PASTAS.includes(q[0])&&/^pasta$/.test(plano(r.base)))) return 2;
       return (r.ingredientes||[]).some(l=>en(plano(l).replace(HECHO,x=>/frito|concentrado|pipa|caldo|salsa/.test(plano(texto))?x:' ')))?1:0; };
     return mira(palabras(texto)); }
   const parteGastar = t => { const v=[]; for(const x of String(t||'').split(/[,;+\n]|\s+(?:y|e)\s+/i)){ const n=x.replace(/\s+/g,' ').trim().slice(0,40); if(trocea(n).length&&!v.some(y=>palabras(y).join()===palabras(n).join())) v.push(n); } return v.slice(0,6); };
@@ -282,6 +286,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,junta,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

@@ -1,6 +1,6 @@
 // Entiende las líneas de ingredientes y suma lo que piden varias recetas. Sin interfaz (Compra.*).
 const Compra = (() => {
-  const M=typeof Motor==='undefined'?require('./motor.js'):Motor, {plano,NUM:N,valor,num}=M;
+  const M=typeof Motor==='undefined'?require('./motor.js'):Motor, {plano,junta:una,NUM:N,valor,num}=M;
   const UNI={g:'g|gr|grs|gramos?',kg:'kgs?|kilos?|kilogramos?',ml:'ml|mililitros?',cl:'cl',l:'l|lt|litros?',cucharadita:'cucharaditas?|cdtas?',cucharada:'cucharadas?|cdas?',vaso:'vasos?|vasitos?',taza:'tazas?',bote:'botes?',lata:'latas?',paquete:'paquetes?',sobre:'sobres?',bolsa:'bolsas?',brik:'briks?',tarro:'tarros?',diente:'dientes?',lámina:'l[aá]minas?',loncha:'lonchas?',docena:'docenas?',
     vago:'chorr(?:it)?os?|pizcas?|trocitos?|gotas?|puñados?|poc[oa]s?|poquit[oa]s?'};
   const POR={kg:[1000,'g'],cl:[10,'ml'],l:[1000,'ml'],docena:[12,'']}, ENV='bote|lata|paquete|sobre|bolsa|brik|tarro'.split('|');
@@ -22,7 +22,7 @@ const Compra = (() => {
   const FUERA=/^(de|del|la|el|los|las|a|para|al|poc[oa]|poquit[oa]|median[oa]s?|pequen[oa]s?|grandes?|gord[oa]s?|fresc[oa]s?|pelad[oa]s?|limpi[oa]s?|madur[oa]s?|multiusos|italianos?|enter[oa]s?|trocead[oa]s?|opcional)$/;
   const SEGUN={cebolla:/^picad/,ajo:/^picad/,perejil:/^picad/,tomat:/^(picad|rallad|roj|pera)/,zanahoria:/^rallad/,huevo:/^dur/};
   const raizDe=w=>w.length<4?w:w.replace(/ces$/,'z').replace(/(e?s|e)$/,'');
-  function clave(nombre){const w=plano(nombre.replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(Boolean),b=w.filter(x=>!FUERA.test(x)),r=b.length?b:w,c=raizDe(r[0]||'');
+  function clave(nombre){const w=una(nombre.replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(Boolean),b=w.filter(x=>!FUERA.test(x)),r=b.length?b:w,c=raizDe(r[0]||'');
     return[...new Set(r.filter((x,i)=>!i||!SEGUN[c]?.test(x)).map(raizDe))].sort().join(' ');}
   const DESP=/^(sal|pimienta|aceit|vinagr|oregano|azucar|pimenton|agua|perejil|eneldo|comino|canela|laurel|especia|ajo polvo|agua caldo|aceit oliva|gruesa sal)$/;
   const NOES=/^(si|para|al|a|opcional|mejor|que|no|en|sin|con|o|se)\s/i;
@@ -59,11 +59,11 @@ const Compra = (() => {
   // Una cantidad sola: "1 kg + 2" → {cants}. Si no se entiende, se guarda el texto.
   function soloCant(t){t=t.trim();const l=t.split(/\s*\+\s*/).filter(Boolean).map(x=>cantidad(x.replace(/(\d),(\d)/g,'$1.$2')));return l.every(c=>c.n!==null&&!c.resto)?{cants:junta([],l.map(c=>[c.n,c.u])),txt:''}:{cants:[],txt:t};}
   // Carne, pescado y otros del congelador que sirven para lo que pide un plato. Compara palabras: lo que es ("pollo") tiene que estar en la línea; el corte solo sirve para ordenar.
-  const CORTE=/^(filet|contramuslo|muslo|pechuga|solomillo|lomo|trozo|taco|taquito|tira|rodaja|medallon|dado|escalop\w*|entrecot|cinta)$/, PROPIO=/^(alita|costilla|hamburguesa|nugget|albondiga|salchicha|croqueta|empanadilla|chorizo|morcilla|bacon|jamon|panceta)$/,
+  const CORTE=/^(filet|contramuslo|muslo|pechuga|solomillo|lomo|trozo|taco|taquito|tira|rodaja|medallon|dado|escalop\w*|entrecot|cinta)$/, PROPIO=/^(alita|costilla|hamburguesa|nugget|albondiga|salchicha|salchichafresca|salchichaperrito|croqueta|empanadilla|chorizo|morcilla|bacon|jamon|panceta)$/,
     DETALLE=/^(buen[oa]?|mal[oa]?|mejor|normal|barat[oa]|cocid[oa]|crud[oa]|congelad[oa]|fresc[oa]|adobad[oa]|hueso|deshuesad[oa]|limpi[oa]|caser[oa]|con|sin|en|y|o|paquet)$/, ANIMAL=/^(pollo|pavo|ternera|cerdo|lomo|cordero|conejo|pato)$/, HECHOS=/^(pan|caldo|salsa|pur|masa|harina|pastilla|cubito|aceit)$/, AZUL=/^(salmon|atun|bonito|sardina|caballa|trucha|boqueron|gamba|langostino|calamar|sepia|pulpo|mejillon|almeja)$/;
   // Lo que cambia de verdad el producto. En "pide", lo que la línea exige que tenga lo congelado: el salmón ahumado no se hace con salmón, pero el pollo empanado sí con pollo.
   const TIPO=[/^(marinad[oa]|poke?|sushi)$/,/^ahumad[oa]$/,/^empan(ar|ado)$/,/^guis(ar|o)$/,/^picad[oa]$/,/^york$/,/^serrano$/,/^perrito$/,/^miga$/], PIDE=[0,1,4,5,6,7,8];
-  const pals=t=>plano(String(t||'').replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(x=>x&&!/^(de|del|la|el|los|las|a|para|al)$/.test(x)).map(raizDe), tipos=w=>TIPO.flatMap((r,i)=>w.some(x=>r.test(x))?[i]:[]);
+  const pals=t=>una(String(t||'').replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(x=>x&&!/^(de|del|la|el|los|las|a|para|al)$/.test(x)).map(raizDe), tipos=w=>TIPO.flatMap((r,i)=>w.some(x=>r.test(x))?[i]:[]);
   // Puntos de una cosa del congelador para un texto; null si no sirve. suelto: el texto está escrito a mano ("ternera"), así que basta con que sea lo mismo. nombre: es el nombre de un plato sin ingredientes.
   function sirve(c,texto,{plato='',suelto,nombre}={}){const w=pals(c.nombre),T=pals(texto),X=[...T,...pals(plato)],gc=tipos(w),gt=tipos(T),gx=tipos(X),b=w.filter(x=>!DETALLE.test(x)&&!TIPO.some(r=>r.test(x))),pr=b.filter(x=>PROPIO.test(x)),sc=b.filter(x=>!CORTE.test(x)),es=pr.length?pr:sc.length?sc:b;
     if(!es.length||HECHOS.test(T[0])&&!es.includes(T[0]))return null;
