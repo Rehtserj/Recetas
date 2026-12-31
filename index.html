@@ -61,7 +61,8 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:#1d3fae;flex:non
 .tile.no{background:var(--field);color:var(--ink);border:2px dashed var(--line)}
 @media(min-width:1000px){#board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.day{grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}.tile{min-height:112px}.dh{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;align-content:flex-start}}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.ctl h2{font-size:17px}.ctl .row{gap:8px}#prev,#next{width:32px;min-height:32px;padding:0;line-height:1}.ctl .der{margin-inline-start:auto}
-@media(max-width:560px){.ctl .der{margin:0;width:100%}.ctl .der button{flex:1;padding:0 8px}header h1{width:100%}nav{width:100%}.day{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dh{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}}
+.fin{margin:12px 0 4px;gap:8px}
+@media(max-width:560px){.fin button{flex:1;padding:0 8px}.ctl .der{margin:0;width:100%}.ctl .der button{flex:1;padding:0 8px}header h1{width:100%}nav{width:100%}.day{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dh{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}}
 #pie{font-size:13px}#pie .row{gap:6px}#pie button{min-height:32px;padding:0 10px;font-size:13px;font-weight:500;border-width:1px;border-radius:6px;color:var(--soft)}
 #avisos{margin:18px 0;padding:14px 18px;border-radius:8px;border:1.5px solid var(--line)}#avisos ul{margin:6px 0 0;padding-left:20px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:8px;margin-top:16px}
@@ -137,6 +138,7 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
  <label class="ck"><input type="checkbox" id="domingo">Cocino el domingo para lunes y martes</label>
  <div class="row der"><button id="quien">Editar la semana</button><button id="gen" class="pri">Hacer el menú</button></div></div>
  <div id="board"></div>
+ <div class="row fin" id="fin" hidden><button id="guardas">Guardar semana</button><button id="borras">Borrar semana</button></div>
  <div id="avisos"></div><p class="soft" id="otros" hidden></p>
  <div id="compra"></div>
 </section>
@@ -196,10 +198,13 @@ a.enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;b
 <dialog tabindex="-1" id="mem" aria-labelledby="memt"><form method="dialog"><h2 id="memt"></h2><p class="soft" id="memn" style="margin:6px 0 10px"></p><div id="meml"></div>
  <div id="memo" style="margin:10px 0 14px"><label class="f" for="memt2">¿Habéis hecho otra que no está aquí?</label><div class="row" style="flex-wrap:nowrap"><input id="memt2" maxlength="120" placeholder="Nombre del plato" autocomplete="off" enterkeyhint="done"><button type="button" id="memmas" style="flex:none">Añadir</button></div></div>
  <div id="memq" role="group" aria-labelledby="memqt" style="margin:10px 0 14px" hidden><p id="memqt" style="margin:0 0 8px;font-weight:500"></p><div class="row"><button type="button" class="pri" id="memqs">Sí, añadirla</button><button type="button" id="memqn">No, solo apuntarla</button></div></div>
- <div class="row" style="position:sticky;bottom:-22px;margin:8px -22px -22px;padding:12px 22px;background:var(--bg);border-top:1px solid var(--line)"><button class="pri" value="si" id="memsi">Guardar</button><button value="no">No guardar nada</button></div></form></dialog>
+ <div class="row" style="position:sticky;bottom:-22px;margin:8px -22px -22px;padding:12px 22px;background:var(--bg);border-top:1px solid var(--line)"><button class="pri" value="si" id="memsi">Guardar</button><button value="no" id="memno">No guardar nada</button></div></form></dialog>
 <dialog tabindex="-1" id="gas" aria-labelledby="gast"><form method="dialog"><h2 id="gast">¿Quieres gastar algún ingrediente?</h2>
  <label class="f" for="gasi">Si son varios, sepáralos con comas</label><input id="gasi" maxlength="200" placeholder="calabaza, espinacas" autocomplete="off" enterkeyhint="done"><p id="gase" role="status" style="margin:10px 0 0" hidden></p>
+ <label class="ck" id="gasf" style="margin-top:12px" hidden><input type="checkbox" id="gasfi"><span id="gasft"></span></label>
  <div class="row" style="margin-top:14px"><button class="pri" value="si" id="gassi">Hacer el menú</button><button value="no">No, ninguno</button></div></form></dialog>
+<dialog tabindex="-1" id="bo" aria-labelledby="bot"><form method="dialog"><h2 id="bot">¿Borrar esta semana?</h2><p id="bon" style="margin:8px 0 0"></p>
+ <div class="row" style="margin-top:16px"><button class="pri" value="si">Borrar semana</button><button value="">Cancelar</button></div></form></dialog>
 <dialog tabindex="-1" id="ed"><form id="ef" novalidate><div class="row sp"><h2 id="etit">Receta</h2><button type="button" id="edel" class="err">Borrar receta</button></div>
  <p id="erec" class="soft" role="status" hidden>He recuperado lo que no llegaste a guardar.</p>
  <input id="e-nombre" maxlength="120" aria-label="Nombre" placeholder="Nombre">

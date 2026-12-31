@@ -47,7 +47,7 @@ const Motor = (() => {
       if(pezNo(r,i,ctx)) c+=500;
       if(ctx.domingo&&i<2&&!r.aguanta) c+=congelado(r,i,ctx)?25:110;
       if(preparado(r,i,ctx)) c+=ctx.tiempo[i]==='poco'?-30:12;
-      c+=costeMemoria(ctx.recientes?.[r._r],r.favorita); if(cerca(r,i,ctx)) c+=1500;
+      c+=costeMemoria(ctx.recientes?.[r._r],r.favorita)+costeEvita(r,ctx); if(cerca(r,i,ctx)) c+=1500;
       for(let j=0;j<i;j++){ const s=m[j]; if(!s) continue;
         if(s._r===r._r) c+=1300;
         else if(s._b&&s._b===r._b) c+=i-j===5?200:(i<5)===(j<5)?40:18;
@@ -71,6 +71,8 @@ const Motor = (() => {
   // Una favorita, nunca en menos de 14 días. l: [[semanas de distancia, con signo, [[id, día 0-4 o null si no se sabe]]]]. Da a cada receta los días de esta semana que quedan demasiado cerca.
   function cercanas(l){ const o={}; for(const [n,ps] of l) if(Math.abs(n)<3) for(const [id,dia] of ps) for(let d=0;d<5;d++)
     if((dia===null?[0,1,2,3,4]:[dia]).some(x=>Math.abs(7*n+x-d)<14)) (o[raiz(id)]=o[raiz(id)]||[])[d]=true; return o; }
+  // ctx.evita: [ids] de los menús de esta semana que se han descartado al rehacer o borrar. Se puede repetir alguno si no hay otra cosa que cumpla las reglas.
+  const costeEvita = (r,ctx) => ctx.evita?.includes(r._r)?60:0;
   const cerca = (r,i,ctx) => !!r.favorita&&!!ctx.cercanas?.[raiz(r.id)]?.[i%5];
   // Palabras por las que se reconoce cada categoría.
   const hay=(t,l)=>l.find(w=>new RegExp('(^|[^a-z])'+w+'(s|es)?([^a-z]|$)').test(t));
@@ -118,7 +120,7 @@ const Motor = (() => {
     if(r._b&&r._b===main._b) c+=200; if(r.grupos[0]===main.grupos[0]) c+=90;
     if((r._m&main._m)&2) c+=40;
     for(const o of otros){ if(o._r===r._r) c+=300; else if(r._b&&r._b===o._b) c+=200; else if(r.grupos[0]===o.grupos[0]) c+=r.plato==='primero'?25:80; }
-    c+=costeMemoria(ctx.recientes?.[r._r],r.favorita)*.6; if(cerca(r,i,ctx)) c+=1500;
+    c+=costeMemoria(ctx.recientes?.[r._r],r.favorita)*.6+costeEvita(r,ctx); if(cerca(r,i,ctx)) c+=1500;
     return c;
   }
   // El plato no encaja con el tiempo de ese día, con cocinar el domingo o con no poder calentar.
