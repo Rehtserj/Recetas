@@ -99,9 +99,15 @@ const Motor = (() => {
   const variantes = rs => rs.flatMap(r=>[r,...(r.unicoCon||[]).map(x=>variante(r,x))]);
   // Extra: la carne, el pollo, el pavo, el huevo o el pescado que acompaña a otra cosa ("pasta con carne", "judías con pollo"). Cada uno, una vez por semana.
   const EXTRA = {carne:'carne',pollo:'pollo',pavo:'pavo',huevos:'huevo',pescado:'pescado'};
-  const extras = r => r.grupos.slice(1).filter(g=>g in EXTRA).map(g=>g==='pollo'&&/\bpavo\b/.test(plano(r.nombre))&&!/\bpollo\b/.test(plano(r.nombre))?'pavo':g).concat(r.extra&&!r.grupos.slice(1).some(g=>g in EXTRA)?plano(r.extra):[]);
+  const extras = r => r.grupos.slice(1).filter(g=>g in EXTRA).map(g=>g==='pollo'&&/\bpavo\b/.test(plano(r.nombre))&&!/\bpollo\b/.test(plano(r.nombre))?'pavo':g).concat(r.extra&&!r.grupos.slice(1).some(g=>g in EXTRA)?plano(r.extra):[]).concat(/ (?:con|y) (?:atun|bonito)\b/.test(plano(r.nombre))&&!r.grupos.includes('pescado')?'pescado':[]).filter((x,i,l)=>l.indexOf(x)===i);
   function repetidos(platos){ const o={}; for(const r of platos) if(r) for(const x of r._x) (o[x]=o[x]||[]).push(r); return Object.entries(o).filter(([,l])=>l.length>1); }
   const costeExtras = (...listas) => { let c=0,v={}; for(const l of listas) for(const r of l) if(r) for(const x of r._x){ if(v[x]) c+=170; v[x]=1; } return c; };
+  // De una semana a otra se intenta que no se repitan: ctx.extrasCerca, {pavo:1, pollo:.3}: 1 los de la semana anterior y menos los de la siguiente, si ya está hecha (extrasCerca). Pesa menos que las reglas; si no hay otra cosa, se repite.
+  const costeOtraSemana = (m,con,ctx) => { const e=ctx.extrasCerca; if(!e) return 0; let c=0; for(const l of [m,con]) for(const r of l) if(r) for(const x of r._x) if(e[x]) c+=e[x]*(r.id.includes('~')?OTRA:OTRA2); return c; };
+  // Lo que se le pone a un plato se puede cambiar por otra cosa; lo que ya es del plato (pasta con carne) pesa menos.
+  const OTRA = 170, OTRA2 = 60;
+  const extrasDe = (recetas,ids) => [...new Set(ids.flatMap(id=>{ const [a,x]=String(id).split('~'), r=recetas.find(y=>y.id===a), v=x?variante(r,x):r; return v?extras(v):[]; }))];
+  const extrasCerca = (recetas,antes,luego=[]) => ({...Object.fromEntries(extrasDe(recetas,luego).map(x=>[x,.3])),...Object.fromEntries(extrasDe(recetas,antes).map(x=>[x,1]))});
   // Ensalada: como mucho un día por semana en las comidas, sea cual sea y también si es el primero. Las cenas no cuentan.
   const esEnsalada = r => /\bensaladas?\b/.test(plano(r.nombre));
   const ensaladas = (m,con) => [...m.slice(0,5),...con].filter(r=>r&&r._e);
@@ -137,7 +143,7 @@ const Motor = (() => {
   // Platos preparados que salen del congelador esta semana (sin los «solo si hay» ni la carne y el pescado crudos). ctx.congelados: 0 o 1, como mucho esos; de 2 en adelante, los que se quieren (si los hay). ctx.tope: máximo que se admite, si es otro.
   function costeCongelados(m,con,ctx){ const q=ctx.congelados; if(q===undefined) return 0; const n=cuentaCongelados(m,con,ctx),t=ctx.tope??q; return n>t?(n-t)*400:q>1&&n<q?(q-n)*170:0; }
   function cuentaCongelados(m,con,ctx){ let n=0; for(let i=0;i<10;i++){ if(preparado(m[i],i,ctx)) n++; if(i<5&&preparado(con[i],i,ctx)) n++; } return n; }
-  function total(m,con,ctx,sin){ let c=costeGastar(m,con,ctx)+costeCongelados(m,con,ctx)+costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con)+costeEnsalada(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
+  function total(m,con,ctx,sin){ let c=costeGastar(m,con,ctx)+costeCongelados(m,con,ctx)+costeAjuste(m,con,ctx)+coste(m,ctx)+costeReparto(m,con)+costeExtras(m,con)+costeOtraSemana(m,con,ctx)+costeEnsalada(m,con); for(let i=0;i<5;i++) if(m[i]&&pareja(m[i],i)&&!(sin&&sin[i])) c+=con[i]?costePareja(con[i],i,m,con,ctx):900; return c; }
   // Ingredientes que se quieren gastar. Compara palabra a palabra, sin tildes ni plurales, con el nombre, el ingrediente principal y la lista de ingredientes.
   const VACIAS=/^(de|del|la|las|el|los|un|una|unos|unas|con|y|o|algo|poco|medi[oa]|\d+|kg|kilos?|gr?|gramos?)$/, CORTES=/^(pechugas?|muslos?|contramuslos?|latas?|botes?|bolsas?|paquetes?|trozos?|restos?|fresc[oa]s?|congelad[oa]s?|madur[oa]s?)$/;
   const sing=w=>w.replace(/s$/,'').replace(/e$/,'').replace(/z$/,'c');
@@ -174,7 +180,13 @@ const Motor = (() => {
   const sinReceta = (recetas,ctx,textos) => { const l=recetas.filter(r=>entra(r,0,ctx)||entra(r,5,ctx)); return textos.filter(t=>!Object.keys(conEso(l,t)).length); };
   const vale=(r,p,i)=>!!r&&!!p&&r.id!==p.id&&pareja(p,i)===r.plato;
   // Elige a la vez platos y acompañantes. fijos y fijosCon: id que se respeta; false en fijosCon deja ese día sin acompañar.
+  // No repetir los extras de otra semana nunca es motivo para saltarse una regla: si sale algún aviso, prueba dándole menos peso y luego ninguno, y se queda con el menú que tenga menos.
   function generar(recetas,ctx,fijos=[],fijosCon=[],azar=Math.random){
+    let g=genera(recetas,ctx,fijos,fijosCon,azar); if(!ctx.extrasCerca) return g;
+    const mal=x=>avisos(recetas,ctx,x.ids,x.cons.map((c,i)=>c||(fijosCon[i]===false?false:null))).length, pesa=f=>Object.fromEntries(Object.entries(ctx.extrasCerca).map(([x,p])=>[x,p*f])); let n=mal(g);
+    for(const f of [.4,0]) if(n){ const h=genera(recetas,{...ctx,extrasCerca:pesa(f)},fijos,fijosCon,azar), k=mal(h); if(k<n){ g=h; n=k; } } return g;
+  }
+  function genera(recetas,ctx,fijos,fijosCon,azar){
     const R=prepara(recetas), id=new Map(R.map(r=>[r.id,r])), nada=Array(5).fill(null);
     const pc=R.filter(r=>entra(r,0,ctx)), pn=R.filter(r=>entra(r,5,ctx)), pool=i=>i<5?pc:pn;
     const t={primero:pc.filter(r=>r.plato==='primero'),segundo:pc.filter(r=>r.plato==='segundo')};
@@ -223,7 +235,7 @@ const Motor = (() => {
     return cambiaPocos(recetas,x,ids,cons,dias,quietos,azar);
   }
   // Rehace lo que haga falta tocando los menos platos posibles.
-  function cambiaPocos(recetas,ctx,ids,cons,dias,quietos,azar=Math.random){ const x={...ctx,ajuste:{ids,cons,dias}};
+  function cambiaPocos(recetas,ctx,ids,cons,dias,quietos,azar=Math.random){ const x={...ctx,extrasCerca:null,ajuste:{ids,cons,dias}}; // los extras de otra semana no son motivo para tocar más platos
     const g=generar(recetas,x,ids.map((id,i)=>quietos[i]?id:null),cons.map((c,i)=>quietos[i]?c===null?undefined:c:c===false&&!dias.includes(i)?false:undefined),azar);
     return {ids:g.ids,cons:g.cons.map((c,i)=>c||(cons[i]===false?false:null))};
   }
@@ -291,6 +303,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,siempre,deSola,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,junta,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,siempre,deSola,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,extrasDe,extrasCerca,escala,GRUPOS,DIAS,plano,junta,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;

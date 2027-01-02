@@ -98,13 +98,15 @@ const elige=s=>{const o={};s.platos.forEach((p,i)=>partes(p).forEach(x=>{if(type
 const delCong=(s,i,x,r=RC(x.id,para(s,i,x)),n=para(s,i,x))=>(n<=2||x.deCong===true)&&Motor.congelado(r,i,{...s,elige:elige(s),gente:Array(10).fill(n)});
 // Envases de una receta que no están ya contados para otro hueco.
 const libres=(i,id,n)=>{const sc=sacas().filter(x=>!x.fuera&&!(x.k===clave(lunes)&&x.i===i)),l=pozos(id).map(y=>Motor.quita(envDe(y),sc.filter(x=>x.pozo===y).flatMap(x=>x.q)));return l.find(e=>Motor.saca(e,n))||l[0];};
+// Lo comido en la semana de antes o lo previsto en la de después.
+const vecina=n=>{const k=clave(mas(lunes,n)),m=D.menus.get(k);return m?.platos?comido(k,m):[];};
 function contexto(s){const k0=clave(lunes),men=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.max(1,Math.round(Math.abs(new Date(k)-new Date(k0))/6048e5)),comido(k,m)]);
   // antes: lo que ya se hizo de un menú de esta misma semana que luego se rehízo.
   if(s.antes.length)men.push([1,s.antes]);
   // Lo mismo, pero con el día exacto, para que una favorita no salga en menos de dos semanas. De lo hecho antes de rehacer una semana no se sabe el día.
   const cer=[...D.menus].filter(([k,m])=>k!==k0&&m?.platos).map(([k,m])=>[Math.round((new Date(k)-new Date(k0))/6048e5),[...(m.antes||[]).map(x=>[x,null]),...m.platos.flatMap((p,i)=>partes(p).map(x=>[x.id,i%5])),...(m.memo||[]).filter(x=>!m.antes?.includes(x)&&!m.platos.some(p=>partes(p).some(y=>y.id===x))).map(x=>[x,null])].filter(([x])=>comido(k,m).includes(x))]);
   if(s.antes.length)cer.push([0,s.antes.map(x=>[x,null])]);
-  return{elige:elige(s),cercanas:Motor.cercanas(cer),tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,sinCalentar:s.sinCalentar,congelados:s.congelados,recientes:Motor.memoria(recetas(),men),temporada:Motor.temporada(mas(lunes,2))};}
+  return{elige:elige(s),cercanas:Motor.cercanas(cer),tiempo:s.tiempo,domingo:s.domingo,gente:s.gente,tupper:s.tupper,sinPescado:s.sinPescado,sinCalentar:s.sinCalentar,congelados:s.congelados,recientes:Motor.memoria(recetas(),men),extrasCerca:Motor.extrasCerca(recetas(),[...vecina(-7),...s.antes],vecina(7)),temporada:Motor.temporada(mas(lunes,2))};}
 // memo: ids que se hicieron de verdad esa semana, según lo que se contesta al hacer el menú siguiente. Sin memo, la semana está sin confirmar.
 // Semanas (su lunes) en las que se ha hecho una receta, de la más reciente a la más antigua.
 const veces=id=>[...D.menus].filter(([k,m])=>{const es=x=>raiz(x)===raiz(id);return m?.memo?m.memo.some(es):m?.antes?.some(es)||m?.platos?.some(p=>partes(p).some(x=>es(x.id)&&x.hecho));}).map(([k])=>k).sort().reverse();
