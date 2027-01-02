@@ -22,9 +22,14 @@ const Compra = (() => {
   const FUERA=/^(de|del|la|el|los|las|a|para|al|poc[oa]|poquit[oa]|median[oa]s?|pequen[oa]s?|grandes?|gord[oa]s?|fresc[oa]s?|pelad[oa]s?|limpi[oa]s?|madur[oa]s?|multiusos|italianos?|enter[oa]s?|trocead[oa]s?|opcional)$/;
   const SEGUN={cebolla:/^picad/,ajo:/^picad/,perejil:/^picad/,tomat:/^(picad|rallad|roj|pera)/,zanahoria:/^rallad/,huevo:/^dur/};
   const raizDe=w=>w.length<4?w:w.replace(/ces$/,'z').replace(/(e?s|e)$/,'');
-  function clave(nombre){const w=una(nombre.replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(Boolean),b=w.filter(x=>!FUERA.test(x)),r=b.length?b:w,c=raizDe(r[0]||'');
+  // Palabras que casi nunca importan pero que aquí sí cambian la cosa: el tomate entero (de bote), el queso fresco, la sal gorda.
+  const CONSERVA={tomat:/^enter/,queso:/^fresc/,sal:/^gord/};
+  const palabras=nombre=>una(nombre.replace(/\([^)]*\)/g,' ')).split(/[^a-z0-9]+/).filter(Boolean);
+  function clave(nombre){const w=palabras(nombre),p=raizDe(w.find(x=>!FUERA.test(x))||''),b=w.filter(x=>!FUERA.test(x)||CONSERVA[p]?.test(x)),r=b.length?b:w,c=raizDe(r[0]||'');
     return[...new Set(r.filter((x,i)=>!i||!SEGUN[c]?.test(x)).map(raizDe))].sort().join(' ');}
-  const DESP=/^(sal|pimienta|aceit|vinagr|oregano|azucar|pimenton|agua|perejil|eneldo|comino|canela|laurel|especia|ajo polvo|agua caldo|aceit oliva|gruesa sal)$/;
+  // La misma cosa escrita igual, salvo plurales, tildes y orden: «Aceitunas pequeñas» no es «Aceitunas».
+  const estricta=nombre=>[...new Set(palabras(nombre).filter((x,i,l)=>l.length<2||!/^(de|del|la|el|los|las|a|para|al)$/.test(x)).map(raizDe))].sort().join(' ');
+  const DESP=/^(sal|pimienta|aceit|vinagr|oregano|azucar|pimenton|agua|perejil|eneldo|comino|canela|laurel|especia|ajo polvo|agua caldo|aceit oliva|gruesa sal|gord(a)? sal)$/;
   const NOES=/^(si|para|al|a|opcional|mejor|que|no|en|sin|con|o|se)\s/i;
   // Lo que hay que comprar por una línea de receta: [{nombre, alt, n, u}]. n es null si no dice cuánto.
   function lee(linea){let t=String(linea||'').trim();if(!t||/:$/.test(t))return[];
@@ -83,6 +88,6 @@ const Compra = (() => {
   function paquetes(l,g,pers){let o=null;const top=Math.max(...l.map(c=>c.p));for(const c of l){const n=c.unidad==='g'?g||125*pers:pers,v=[...(c.paq||[])].sort((a,b)=>b-a).slice(0,10),pon=(q,x)=>{x+=(top-c.p)*1.1;if(!o||x<o.x-1e-9)o={id:c.id,q,x};};
       if(!v.length&&c.duda)pon([],2);for(let b=1;b<1<<v.length;b++){const q=v.filter((_,i)=>b>>i&1),t=q.reduce((a,x)=>a+x,0);pon(q,(t<n?(n-t)*3:t-n)/n+(q.length-1)*.1);}}
     return o&&{id:o.id,q:o.q};}
-  return {sirve,necesita,paquetes,lee,clave,suma,resta,junta,texto,mira,aMano,soloCant};
+  return {sirve,necesita,paquetes,lee,clave,estricta,suma,resta,junta,texto,mira,aMano,soloCant};
 })();
 if(typeof module!=='undefined')module.exports=Compra;
