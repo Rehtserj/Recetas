@@ -219,7 +219,7 @@ function pintaCosas(){const l=[...D.congelador].map(([id,c])=>({id,nombre:'',tip
 const LAPIZ='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></svg>';
 const deLista=()=>[...D.compra].map(([id,x])=>({id,...x})).filter(x=>x.nombre), porNombre=(a,b)=>a.nombre.localeCompare(b.nombre,'es');
 const ponCompra=(id,x)=>{if(x){const {id:_,...y}=x;D.compra.set(id,y);guarda('compra/'+id,y).catch(()=>{});}else{D.compra.delete(id);guarda('compra/'+id,null,true).catch(()=>{});}};
-const olvidada=x=>({nombre:x.nombre,fuera:true,...(x.super?.length&&{super:x.super})});
+const olvidada=x=>({nombre:x.nombre,fuera:true,...(x.ocas&&{ocas:true}),...(x.super?.length&&{super:x.super})});
 // La lista de la compra grande (D.grande): [{nombre, grupo, super:[…]}], en el orden en que se ve. El súper de una cosa se guarda ahí si está en ella; si no, en la propia compra. Sin súper, vale en cualquiera.
 let grMapa=[null];
 const enGrande=n=>{if(grMapa[0]!==D.grande)grMapa=[D.grande,new Map(D.grande.map(x=>[Compra.estricta(x.nombre),x]))];return grMapa[1].get(Compra.estricta(n));};
@@ -229,15 +229,25 @@ const misma=(a,b)=>Compra.estricta(a)===Compra.estricta(b)||Compra.clave(a)===Co
 // Suma a lo que ya está pendiente. Si estaba comprado o fuera, empieza de cero.
 function apuntaCompra(x){const e=Compra.estricta(x.nombre),y=deLista().filter(y=>misma(y.nombre,x.nombre)).sort((a,b)=>(!!a.hecho+2*!!a.fuera)-(!!b.hecho+2*!!b.fuera)||(Compra.estricta(b.nombre)===e)-(Compra.estricta(a.nombre)===e))[0],vivo=y&&!y.hecho&&!y.fuera;
   const z={nombre:vivo?y.nombre:x.nombre,cants:Compra.junta(vivo?y.cants||[]:[],x.cants||[])};if(vivo&&y.txt)z.txt=y.txt;if(vivo&&y.algo||x.algo)z.algo=true;if(vivo&&(y.mano||!y.de)||x.mano)z.mano=true;if(y?.super?.length)z.super=y.super;
+  // preg: añadido a mano y sin estar en Compra Mes, así que se pregunta si se guarda allí. ocas: ya se dijo que es ocasional, y no se vuelve a preguntar.
+  if(y?.ocas)z.ocas=true;else if(x.mano&&!enMes(x.nombre)||vivo&&y.preg)z.preg=true;
   if(vivo&&y.de||x.por){z.de={...(vivo&&y.de)};for(const [q,v] of Object.entries(x.por||{})){const a=z.de[q];z.de[q]={cants:Compra.junta(a?.cants||[],v.cants),...((a?.algo||v.algo)&&{algo:true})};}}
   ponCompra(y?.id||'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),z);return vivo&&!x.cants?.length;}
 // Lo apuntado a mano que ya está en el congelador. En lo que viene del menú no se avisa: allí ya se ha elegido.
 const tengo=x=>{if(x.hecho||x.de&&!x.mano)return'';const l=cosasCong().filter(c=>Compra.sirve(c,x.nombre,{suelto:true})!==null);return l.length?`<div class="hayc"><span>${COPO} Hay ${esc(l.map(c=>c.nombre+cuantoCosa(c,c.paq)).join(', '))}</span><button data-notc="${esc(x.id)}">No lo compro</button></div>`:'';};
+// ¿Está ya en Compra Mes, aunque sea escrito de otra forma?
+const enMes=n=>D.grande.some(x=>misma(x.nombre,n)), porDecidir=()=>deLista().filter(x=>x.preg&&!x.fuera&&!enMes(x.nombre)).sort(porNombre);
+function pintaPreg(){const l=porDecidir();$('cpreg').hidden=!l.length;$('cpreg').innerHTML=l.length?`<h3>¿Lo guardo en Compra Mes?</h3>${l.map(x=>`<div class="row"><b>${esc(x.nombre)}</b><button class="pri" data-psi="${esc(x.id)}" aria-label="Guardar ${esc(x.nombre)} en Compra Mes">Sí</button><button data-pno="${esc(x.id)}" aria-label="${esc(x.nombre)} es ocasional">Es ocasional</button></div>`).join('')}`:'';}
+// Apartado que se propone: el de algo que se llame parecido o, si no, el que suene a lo que es. Vacío si no se sabe.
+const SUENA=[[/fruta|verdura/,/^(manzana|pera|platano|naranja|limon|uva|fresa|kiwi|melon|sandia|melocoton|ciruela|pina|tomate|lechuga|pimiento|pepino|calabacin|calabaza|berenjena|zanahoria|puerro|champinon|seta|boniato|rucula|canonigo|apio|remolacha|nabo|jengibre)(e?s)?$/],[/lacteo|queso/,/^(yogur|leche|mantequilla|margarina|nata|kefir|cuajada|natilla|flan|huevo|burrata|mozzarella|parmesano|feta)(e?s)?$/],[/carne|embutido/,/^(pollo|pavo|ternera|cerdo|lomo|jamon|chorizo|salchichon|fuet|hamburguesa|costilla|chuleta|solomillo|pechuga|filete|albondiga|mortadela)(e?s)?$/],[/pescado/,/^(salmon|merluza|bacalao|atun|gamba|langostino|calamar|dorada|lubina|mejillon)(e?s)?$/],[/bebida/,/^(agua|cerveza|vino|zumo|refresco|tonica|gaseosa|cava)(e?s)?$/],[/cafe|cacao/,/^(cafe|te|infusion|manzanilla|cacao|chocolate)(e?s)?$/],[/higiene/,/^(champu|gel|jabon|crema|desodorante|colonia|cepillo|maquinilla|algodon|tirita|protector)(e?s)?$/],[/limpieza/,/^(lejia|detergente|suavizante|estropajo|bayeta|fregona|escoba|limpia\w*|friegasuelos|amoniaco|bolsa|papel|servilleta|ambientador|guante)(e?s)?$/],[/especia|aceite/,/^(pimienta|pimenton|comino|canela|curry|tomillo|romero|laurel|harina|levadura|aceite|vinagre|azucar|sal)(e?s)?$/],[/pasta|legumbre|arroz/,/^(arroz|pasta|macarron|espagueti|fideo|alubia|judia|quinoa|cuscus|lasana)(e?s)?$/],[/fruto/,/^(almendra|avellana|cacahuete|pistacho|anacardo|nuez|nueces|pasa|datil)(e?s)?$/],[/desayuno/,/^(galleta|cereal|avena|miel|magdalena|bizcocho|tostada)(e?s)?$/],[/salsa/,/^(mayonesa|mostaza|salsa|alioli|pesto)(e?s)?$/],[/^pan/,/^(pan|panecillo|barra|tortita|pico|baguette)(e?s)?$/]];
+function apartado(n){const w=Compra.clave(n).split(' '),l=plano(n).split(' '),s=SUENA.find(([g,q])=>q.test(l[0])&&grupos().some(x=>g.test(plano(x)))),suena=s&&grupos().find(x=>s[0].test(plano(x)));
+  // Con una sola palabra («Tomates») manda lo que es; con más («Tomate frito»), lo que ya hay que empieza igual.
+  return l.length<2&&suena||D.grande.find(x=>Compra.estricta(x.nombre.split(' ')[0])===Compra.estricta(l[0]))?.grupo||suena||D.grande.find(x=>Compra.clave(x.nombre).split(' ').some(y=>y.length>3&&w.includes(y)))?.grupo||'';}
 // Al elegir un súper (superVer) salen primero sus cosas y luego las que valen en cualquiera.
 let superVer='';
 const pendiente=()=>deLista().filter(x=>!x.fuera&&!x.hecho&&(!superVer||!superDe(x).length||superDe(x).includes(superVer)));
 const supers=()=>[...new Set([...D.grande,...deLista()].flatMap(x=>x.super||[]))].sort((a,b)=>a.localeCompare(b,'es'));
-function pintaLista(){const l=deLista().filter(x=>!x.fuera).sort(porNombre),h=l.filter(x=>x.hecho),ss=[...new Set(l.flatMap(superDe))].sort((a,b)=>a.localeCompare(b,'es'));if(!ss.includes(superVer))superVer='';
+function pintaLista(){pintaPreg();const l=deLista().filter(x=>!x.fuera).sort(porNombre),h=l.filter(x=>x.hecho),ss=[...new Set(l.flatMap(superDe))].sort((a,b)=>a.localeCompare(b,'es'));if(!ss.includes(superVer))superVer='';
   const todo=l.filter(x=>!x.hecho),v=pendiente().sort(porNombre),
   li=x=>`<li${x.hecho?' class="hecho"':''}><label class="ck"><input type="checkbox" data-comp="${esc(x.id)}"${x.hecho?' checked':''}><span><b>${esc(x.nombre)}</b>${superDe(x).length?`<small>${esc(superDe(x).join(' o '))}</small>`:''}</span><span class="cant">${esc(Compra.texto(x))}</span></label><button data-ced="${esc(x.id)}" aria-label="Cambiar ${esc(x.nombre)}">${LAPIZ}</button>${tengo(x)}</li>`,
   ul=(t,y)=>y.length?`${t?`<h3 style="margin-top:14px">${esc(t)}</h3>`:''}<ul class="clis">${y.map(li).join('')}</ul>`:'',otras=todo.length-v.length;
@@ -254,9 +264,10 @@ function pintaGR(){const l=deLista().filter(x=>!x.fuera&&!x.hecho),y=$('gr').scr
   $('grl').innerHTML=grupos().map(g=>`<label class="ck csem"><input type="checkbox" data-grg="${esc(g)}"><h3>${esc(g)}</h3></label><ul class="clis">${D.grande.filter(x=>x.grupo===g).map(x=>{const t=[(x.super||[]).join(' o '),l.some(z=>Compra.estricta(z.nombre)===Compra.estricta(x.nombre))?'Ya en la lista':''].filter(Boolean).join('. ');return`<li><label class="ck"><input type="checkbox" data-grc="${esc(x.nombre)}"${grSi.has(x.nombre)?' checked':''}><span><b>${esc(x.nombre)}</b>${t?`<small>${esc(t)}</small>`:''}</span></label><button data-gre="${esc(x.nombre)}" aria-label="Cambiar ${esc(x.nombre)}">${LAPIZ}</button></li>`;}).join('')}</ul>`).join('')||'<p class="empty">Añade aquí lo que soléis necesitar.</p>';
   botonGR();$('gr').scrollTop=y;}
 function abreGrande(){pintaGR();muestra($('gr'));}
-let grEd=null;
-function editaGR(nombre){const x=D.grande.find(x=>x.nombre===nombre);grEd=x?.nombre||null;$('gct').textContent=x?'Cambiar':'Añadir a Compra Mes';$('gc-nombre').value=x?.nombre||'';$('gcerr').textContent='';$('gcquita').hidden=!x;
-  $('gc-grupo').innerHTML=grupos().map(g=>`<option${g===x?.grupo?' selected':''}>${esc(g)}</option>`).join('')+'<option value="">Otro apartado…</option>';$('gc-otro').value='';$('gc-otrol').hidden=!!$('gc-grupo').value;ponSups('gc-sup',x?.super||[]);muestra($('gc'));}
+// de: el id de algo de la lista de la compra que se pasa a Compra Mes.
+let grEd=null,grDe=null;
+function editaGR(nombre,de=null){const z=de&&D.compra.get(de),x=D.grande.find(x=>x.nombre===nombre)||(z?{nombre:z.nombre,grupo:apartado(z.nombre),super:z.super}:undefined);grEd=z?null:x?.nombre||null;grDe=z?de:null;$('gct').textContent=grEd?'Cambiar':'Añadir a Compra Mes';$('gc-nombre').value=x?.nombre||'';$('gcerr').textContent='';$('gcquita').hidden=!grEd;
+  $('gc-grupo').innerHTML=(z&&!x.grupo?'<option value="-" selected disabled>Elige apartado</option>':'')+grupos().map(g=>`<option${g===x?.grupo?' selected':''}>${esc(g)}</option>`).join('')+'<option value="">Otro apartado…</option>';$('gc-otro').value='';$('gc-otrol').hidden=!!$('gc-grupo').value;ponSups('gc-sup',x?.super||[]);muestra($('gc'));}
 // Sugerencias: lo que se ha apuntado alguna vez y los ingredientes de las recetas. Se busca por el principio de cualquier palabra de lo último que se escribe.
 const trozos=()=>Compra.aMano($('cq').value);
 function sugiere(){const t=$('cq').value,u=/[,\n]\s*$/.test(t)?null:trozos().at(-1),b=u?plano(u.nombre):'',m=new Map();
@@ -265,7 +276,7 @@ function sugiere(){const t=$('cq').value,u=/[,\n]\s*$/.test(t)?null:trozos().at(
   $('csug').hidden=!l.length;$('csug').innerHTML=l.map(x=>`<div><button type="button" data-sug="${esc(x.n)}">${esc(x.n)}${x.est?' <span class="soft">ya en la lista</span>':''}</button>${x.id&&!x.est?`<button type="button" data-olv="${esc(x.id)}" aria-label="No sugerir más ${esc(x.n)}">✕</button>`:''}</div>`).join('');}
 function apuntaMano(l){if(!l.length){$('cq').focus();return;}const ya=l.filter(x=>apuntaCompra({...x,mano:true}));$('cq').value='';sugiere();pintaLista();$('cq').focus();toast(ya.length===l.length?`${l.map(x=>x.nombre).join(', ')}: ya estaba en la lista.`:`Añadido: ${l.filter(x=>!ya.includes(x)).map(x=>x.nombre).join(', ')}.`,2000);}
 let comp=null;
-function editaCompra(id){const x=D.compra.get(id);if(!x)return;comp={id,cant:Compra.texto({...x,algo:false})};$('ci-nombre').value=x.nombre;$('ci-cant').value=comp.cant;ponSups('ci-sup',superDe(x));muestra($('ci'));}
+function editaCompra(id){const x=D.compra.get(id);if(!x)return;comp={id,cant:Compra.texto({...x,algo:false})};$('ci-nombre').value=x.nombre;$('ci-cant').value=comp.cant;ponSups('ci-sup',superDe(x));$('cimes').hidden=enMes(x.nombre);muestra($('ci'));}
 // Completar la compra con los menús. cm: los platos de las semanas en curso y, en el segundo paso, los ingredientes ya sumados.
 let cm=null;
 const paraCM=(k,s,x)=>({k,i:x.i,id:x.p.id,r:x.r,pers:para(s,x.i,x.p),antes:para(s,x.i,x.p),ya:!!D.puesto[k]?.includes(x.p.id),adapta:x.r.raciones>0&&x.r.ingredientes.some(g=>Motor.escala(g,2)!==g)});
@@ -591,12 +602,14 @@ $('grno').onclick=()=>{const l=elegidas();ponGrande(l);$('gr').close();pinta();t
 $('grsi').onclick=()=>{const l=elegidas();$('gr').close();if(!abreCompra(l))toast('No hay platos por hacer en el menú. Haz antes el menú o añade solo esto.',5000);};
 $('gc-grupo').onchange=()=>{$('gc-otrol').hidden=!!$('gc-grupo').value;if(!$('gc-grupo').value)$('gc-otro').focus();};$('gccan').onclick=()=>$('gc').close();
 $('gcquita').onclick=()=>{D.grande=D.grande.filter(x=>x.nombre!==grEd);grSi.delete(grEd);guardaSi();guardaGrande();$('gc').close();pintaGR();};
-$('gcf').onsubmit=e=>{e.preventDefault();const nombre=$('gc-nombre').value.trim().replace(/\s+/g,' '),grupo=$('gc-grupo').value||$('gc-otro').value.trim().replace(/\s+/g,' '),ya=enGrande(nombre);
-  if(!nombre||!grupo||ya&&ya.nombre!==grEd){$('gcerr').textContent=!nombre?'Escribe qué es.':!grupo?'Escribe el apartado.':`«${ya.nombre}» ya está en la lista.`;return;}
+$('gcf').onsubmit=e=>{e.preventDefault();const nombre=$('gc-nombre').value.trim().replace(/\s+/g,' '),grupo=$('gc-grupo').value==='-'?'':$('gc-grupo').value||$('gc-otro').value.trim().replace(/\s+/g,' '),ya=enGrande(nombre);
+  if(!nombre||!grupo||ya&&ya.nombre!==grEd){$('gcerr').textContent=!nombre?'Escribe qué es.':!grupo?'Elige el apartado.':`«${ya.nombre}» ya está en la lista.`;return;}
   const su=leeSups('gc-sup'),x={nombre,grupo,...(su.length&&{super:su})},i=D.grande.findIndex(y=>y.nombre===grEd),l=D.grande.slice();
   // Lo que cambia de apartado, o es nuevo, va al final del suyo.
   if(i>=0&&l[i].grupo===grupo)l[i]=x;else{if(i>=0)l.splice(i,1);const u=l.findLastIndex(y=>y.grupo===grupo);l.splice(u<0?l.length:u+1,0,x);}
-  if(grEd===null||grSi.delete(grEd))grSi.add(nombre);guardaSi();D.grande=l;guardaGrande();$('gc').close();pintaGR();$('grl').querySelector(`[data-grc="${CSS.escape(nombre)}"]`)?.scrollIntoView({block:'nearest'});pintaLista();};
+  if(grDe){const {preg,ocas,super:_,...y}=D.compra.get(grDe)||{};if(y.nombre)ponCompra(grDe,{...y,nombre});}else if(grEd===null||grSi.delete(grEd))grSi.add(nombre);guardaSi();D.grande=l;guardaGrande();$('gc').close();pintaGR();$('grl').querySelector(`[data-grc="${CSS.escape(nombre)}"]`)?.scrollIntoView({block:'nearest'});pintaLista();if(grDe)toast(`${nombre}: guardado en Compra Mes.`);};
+$('cpreg').onclick=e=>{const {psi,pno}=e.target.dataset;if(psi)editaGR(null,psi);if(pno){const {preg,...x}=D.compra.get(pno)||{};if(x.nombre)ponCompra(pno,{...x,ocas:true});pintaLista();}};
+$('cimes').onclick=()=>{$('ci').close();editaGR(null,comp.id);};
 $('cmenu').onclick=()=>{if(!abreCompra())toast('No hay platos por hacer en el menú. Hazlo primero en Menú.');};$('cmno').onclick=()=>{if(!cm.cosas){const g=cm.gr;$('cm').close();if(g)abreGrande();return;}cm.cosas=null;pintaCM();};
 $('cml').onchange=e=>{const d=e.target.dataset;if(d.cmk){(e.target.checked?deSem(d.cmk):cm.platos.filter(x=>x.k===d.cmk)).forEach(x=>x.si=e.target.checked);$('cml').querySelectorAll('[data-cmp]').forEach(y=>y.checked=cm.platos[y.dataset.cmp].si);botonCM();return;}const x=d.cmp!==undefined?cm.platos[d.cmp]:cm.cosas?.[d.cmc];if(x){x.si=e.target.checked;if(x.cong?.length){if(x.si&&!quedaCM(x))x.cong.forEach(c=>c.c=false);repintaCM();}else botonCM();}};
 const repintaCM=()=>{const y=$('cm').scrollTop;pintaCM();$('cm').scrollTop=y;};
