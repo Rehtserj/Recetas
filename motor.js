@@ -60,7 +60,9 @@ const Motor = (() => {
   // Verano: de mayo a septiembre. Invierno: de octubre a abril.
   const temporada = fecha => { const m=fecha.getMonth(); return m>=4&&m<=8?'verano':'invierno'; };
   const deTemporada = (r,ctx) => !r.temporada||!ctx.temporada||r.temporada===ctx.temporada;
-  const entra = (r,i,ctx) => (i<5?r.comida:r.cena)&&!r.finde&&(!r.soloCong||!!r.enLista||r.congelado>0)&&deTemporada(r,ctx);
+  // Un plato único con algo en unicoCon va siempre con una de esas cosas: sola no sale, solo sus variantes.
+  const siempre = r => r.plato==='unico'&&!!r.unicoCon?.length;
+  const entra = (r,i,ctx) => (i<5?r.comida:r.cena)&&!siempre(r)&&!r.finde&&(!r.soloCong||!!r.enLista||r.congelado>0)&&deTemporada(r,ctx);
   // Memoria de otras semanas. menus: [[semanas de distancia, [ids]]]. Da a cada receta las semanas que hace que no sale;
   // la que nunca ha salido cuenta como si llevara esperando más que todo el historial.
   function memoria(recetas,menus){ const h=menus.reduce((a,[n])=>Math.max(a,n),0), o={}; if(!h) return o; for(const r of recetas) o[r.id]=h+5; for(const [n,ids] of menus) for(const y of ids){ const x=raiz(y); if(x in o) o[x]=Math.min(o[x],n); } return o; }
@@ -90,10 +92,11 @@ const Motor = (() => {
   const con = x => CON[x]||[x,...Object.keys(CL).filter(k=>hay(plano(x),CL[k]))];
   const limpiaCon = l => { const v=[]; for(const x of Array.isArray(l)?l:[]){ const t=String(x||'').replace(/[~<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40), k=CON[x]?x:Object.keys(CON).find(k=>plano(CON[k][0])===plano(t))||t; if(k&&!v.some(y=>plano(y)===plano(k))) v.push(k); } return [...Object.keys(CON).filter(k=>v.includes(k)),...v.filter(x=>!CON[x])].slice(0,12); };
   const raiz = id => String(id||'').split('~')[0];
-  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),frio:esFrio(r)&&!CALIENTE.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:false,envCon:undefined,...congCon(r,x)}; }
-  // Envases de la variante: los suyos, congelados ya con el extra (envCon). Un segundo puede usar también los de la receta sola, con el extra hecho en el día.
-  const congCon = (r,x) => { const e=r.envCon?.[x]||[]; return r.plato==='segundo'&&(r.envases?.length||0)&&suma(e)<2?{}:{envases:e,congelado:suma(e)}; };
-  const variantes = rs => rs.flatMap(r=>[r,...(r.plato!=='unico'?(r.unicoCon||[]).map(x=>variante(r,x)):[])]);
+  function variante(r,x){ if(!r||!x) return undefined; const [n,...g]=con(x); return {...r,...(CON[x]?{}:{extra:n}),id:r.id+'~'+x,nombre:`${r.nombre} ${/ con /i.test(r.nombre)?'y':'con'} ${n.toLowerCase()}`,plato:'unico',unicoCon:[],tupper:r.tupper!==false&&!NOTUP.test(plano(n)),frio:esFrio(r)&&!CALIENTE.test(plano(n)),grupos:[...new Set([...r.grupos,...g])],ingredientes:r.ingredientes?.length?[...r.ingredientes,n]:[],congelable:siempre(r)&&!!r.congelable,envCon:undefined,...congCon(r,x)}; }
+  // Envases de la variante: los suyos, congelados ya con el extra (envCon). Un segundo, o lo que va siempre con algo, puede usar también los de la receta sola, con el extra hecho en el día.
+  const deSola = r => r.plato==='segundo'||siempre(r);
+  const congCon = (r,x) => { const e=r.envCon?.[x]||[]; return deSola(r)&&(r.envases?.length||0)&&suma(e)<2?{}:{envases:e,congelado:suma(e)}; };
+  const variantes = rs => rs.flatMap(r=>[r,...(r.unicoCon||[]).map(x=>variante(r,x))]);
   // Extra: la carne, el pollo, el pavo, el huevo o el pescado que acompaña a otra cosa ("pasta con carne", "judías con pollo"). Cada uno, una vez por semana.
   const EXTRA = {carne:'carne',pollo:'pollo',pavo:'pavo',huevos:'huevo',pescado:'pescado'};
   const extras = r => r.grupos.slice(1).filter(g=>g in EXTRA).map(g=>g==='pollo'&&/\bpavo\b/.test(plano(r.nombre))&&!/\bpollo\b/.test(plano(r.nombre))?'pavo':g).concat(r.extra&&!r.grupos.slice(1).some(g=>g in EXTRA)?plano(r.extra):[]);
@@ -288,6 +291,6 @@ const Motor = (() => {
       if(t[0]==='(') return t.includes('+')?'('+t.slice(1,-1).split('+').map(trozo).join('+')+')':t;
       return t.split(/(\s+o\s+|\s+\+\s+)/i).map(trozo).join('');
     }).join(''); }
-  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,junta,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
+  return {CON,con,esFrio,limpiaCon,CL,hay,raiz,siempre,deSola,variante,variantes,lleva,parteGastar,generarGastando,sinReceta,temporada,memoria,cercanas,escala,GRUPOS,DIAS,plano,junta,pareja,generar,ajusta,cambiaPocos,cuentaCongelados:(recetas,ids,cons,ctx)=>{const y=lee(recetas,ids,cons);return cuentaCongelados(y.m,y.con,ctx);},acompana,alternativas,alternativasPareja,reparto,avisos,NUM:N,valor,num,normal,reparte,saca,quita,envTexto,congelado,delDomingo,prepara};
 })();
 if(typeof module!=='undefined') module.exports=Motor;
